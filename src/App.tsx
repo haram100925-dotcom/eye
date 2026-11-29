@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   TopNavbar,
   BottomTabBar,
@@ -62,29 +62,18 @@ export default function App() {
   const [isStoreSEOOpen, setIsStoreSEOOpen] = useState<boolean>(false);
   const [refreshKey, setRefreshKey] = useState<number>(0);
   const [isAppOpenAdVisible, setIsAppOpenAdVisible] = useState<boolean>(false);
-  const [adTriggerReason, setAdTriggerReason] = useState<'startup' | 'completion'>('startup');
+  const [adTriggerReason, setAdTriggerReason] = useState<'navigation' | 'completion'>('navigation');
   const [nativeBannerHeight, setNativeBannerHeight] = useState<number>(0);
+  const lastWebAdShownAtRef = useRef<number>(0);
   const isNative = isNativeApp();
   const showDevGuide = isDevEnvironment();
 
-  // Initialize native AdMob (banner + preloaded interstitial) in Capacitor Android app,
-  // or trigger web startup ad overlay on web browsers
+  // Initialize native AdMob (banner + preloaded interstitial) in Capacitor Android app only
   useEffect(() => {
     if (isNative) {
       void initNativeAdMob((heightPx) => {
         setNativeBannerHeight(heightPx);
       });
-      return;
-    }
-
-    const hasSeenStartupAd = sessionStorage.getItem('eye_training_startup_ad_seen');
-    if (!hasSeenStartupAd) {
-      const timer = setTimeout(() => {
-        setAdTriggerReason('startup');
-        setIsAppOpenAdVisible(true);
-        sessionStorage.setItem('eye_training_startup_ad_seen', 'true');
-      }, 700);
-      return () => clearTimeout(timer);
     }
   }, [isNative]);
 
@@ -120,7 +109,7 @@ export default function App() {
     setStreakCount(calculateStreak(sessions));
   }, [refreshKey]);
 
-  // Keep <html lang> and page title aligned with detected/selected language
+  // Keep <html lang>, page title, and root background aligned with language & nightMode
   useEffect(() => {
     if (typeof document !== 'undefined') {
       const activeLang = preferences.language || 'ko';
@@ -129,6 +118,14 @@ export default function App() {
       document.title = `${localized.appName} - ${localized.appSubtitle}`;
     }
   }, [preferences.language]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      const bg = preferences.nightMode ? '#000000' : '#f8fafc';
+      document.documentElement.style.backgroundColor = bg;
+      document.body.style.backgroundColor = bg;
+    }
+  }, [preferences.nightMode]);
 
   const handleSelectTab = (newTab: ActiveTab) => {
     if (newTab === activeTab) return;
@@ -139,6 +136,13 @@ export default function App() {
     if (isNative) {
       // Page/Tab navigation interstitial ad (ca-app-pub-2281115817010682/8542034027)
       void showNativeInterstitial({ minCooldownMs: 30000 });
+    } else {
+      const now = Date.now();
+      if (now - lastWebAdShownAtRef.current >= 30000) {
+        lastWebAdShownAtRef.current = now;
+        setAdTriggerReason('navigation');
+        setIsAppOpenAdVisible(true);
+      }
     }
   };
 
@@ -151,6 +155,7 @@ export default function App() {
       if (isNative) {
         void showNativeInterstitial({ force: true, minCooldownMs: 10000 });
       } else {
+        lastWebAdShownAtRef.current = Date.now();
         setAdTriggerReason('completion');
         setIsAppOpenAdVisible(true);
       }
@@ -451,11 +456,12 @@ export default function App() {
       {/* Offline Status Toast */}
       <OfflineBanner />
 
-      {/* Web Ad Overlay (Startup & Completion; skipped inside native app) */}
+      {/* Web Ad Overlay (Tab navigation 30s cooldown & session completion; skipped inside native app) */}
       <AppOpenAdOverlay
         isOpen={isAppOpenAdVisible}
         onDismiss={() => setIsAppOpenAdVisible(false)}
         triggerReason={adTriggerReason}
+        language={preferences.language || 'ko'}
       />
     </div>
   );

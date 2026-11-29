@@ -83,7 +83,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       : '노안방지';
   const [showLangMenu, setShowLangMenu] = useState(false);
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-2.5 transition-colors duration-200">
+    <header className="sticky top-0 z-30 bg-white border-b border-slate-200/80 px-4 sm:px-6 py-2.5 transition-colors duration-200">
       <div className="max-w-4xl mx-auto flex items-center justify-between">
         {/* Zone 1: Clean, professional brand wordmark */}
         <a
@@ -306,7 +306,7 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
 
   return (
     <div
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-1.5 pb-safe bottom-tab-bar transition-all duration-200"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200/80 px-1.5 pb-safe bottom-tab-bar transition-all duration-200"
       style={bottomOffsetPx > 0 ? { bottom: `${bottomOffsetPx}px` } : undefined}
     >
       <div className="grid grid-cols-6 items-center h-16 max-w-lg mx-auto">

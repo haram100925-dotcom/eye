@@ -101,12 +101,35 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [mismatchHint, setMismatchHint] = useState<string | null>(null);
 
-  // Step 2: Dynamic accommodation focus state
-  const [focusProgress, setFocusProgress] = useState<number>(0); // 0 to 100 oscillation
+  // Step 2: Dynamic accommodation focus state (boolean only for label; animation via GPU transform refs)
+  const [isFarRelax, setIsFarRelax] = useState<boolean>(false);
 
-  // Animation frame ref
+  // Refs for GPU animation & scoped non-worker confetti (prevents Android WebView white flashes)
   const animRef = useRef<number | null>(null);
+  const accOuterRingRef = useRef<HTMLDivElement | null>(null);
+  const accInnerDotRef = useRef<HTMLDivElement | null>(null);
+  const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const confettiInstanceRef = useRef<ReturnType<typeof confetti.create> | null>(null);
   const idCounterRef = useRef<number>(100);
+
+  const fireCardConfetti = useCallback((opts: { particleCount: number; spread: number; originY: number }) => {
+    try {
+      const canvas = confettiCanvasRef.current;
+      if (!canvas) return;
+      if (!confettiInstanceRef.current) {
+        confettiInstanceRef.current = confetti.create(canvas, { resize: true, useWorker: false });
+      }
+      void confettiInstanceRef.current({
+        particleCount: opts.particleCount,
+        spread: opts.spread,
+        origin: { y: opts.originY },
+        colors: ['#0f766e', '#14b8a6', '#f59e0b', '#3b82f6'],
+        disableForReducedMotion: true,
+      });
+    } catch {
+      // Confetti fallback
+    }
+  }, []);
 
   // Guarantee the board ALWAYS contains at least one complete set of 3 identical-shape tiles
   const ensureBoardHasIdenticalTriple = useCallback(
@@ -196,60 +219,36 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
     [ensureBoardHasIdenticalTriple]
   );
 
-  // Timer countdown (90s Gabor -> 30s Accommodation -> 60s Eye Stretching)
+  // Timer countdown (pure interval depending only on isActive)
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | null = null;
-    if (isActive && secondsRemaining > 0) {
-      interval = setInterval(() => {
-        setSecondsRemaining((prev) => {
-          const next = prev - 1;
+    if (!isActive) return;
+    const interval = setInterval(() => {
+      setSecondsRemaining((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isActive]);
 
-          // Transition to Step 2: 30s far-near accommodation at 90s left
-          if (next === 90 && currentStep === 'gabor') {
-            setCurrentStep('accommodation');
-            const accPhrases: Record<string, string> = {
-              ko: '잘하셨습니다! 이제 30초 동안 화면 중앙 원근 조절 링을 따라 눈 근육을 이완하세요.',
-              en: 'Well done! Now follow the breathing ring for 30 seconds to relax your focusing muscles.',
-              ja: '素晴らしいです！30秒間、画面中央のピント調整リングを見つめてリラックスしましょう。',
-              zh: '太棒了！现在请跟随中央变焦环凝视30秒，放松睫状肌。',
-              es: '¡Bien hecho! Siga el anillo de enfoque durante 30 segundos para relajar su vista.',
-              fr: 'Bravo ! Suivez l’anneau de mise au point pendant 30 secondes pour détendre vos yeux.',
-            };
-            audioGuide.speak(accPhrases[language] || accPhrases.ko, undefined, undefined, language);
-          }
-
-          // Transition to Step 3: 60s guided eye stretching at 60s left
-          if (next === 60 && currentStep === 'accommodation') {
-            setCurrentStep('stretching');
-          }
-
-          if (next <= 0) {
-            return 0;
-          }
-          return next;
-        });
-      }, 1000);
-    }
-
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isActive, secondsRemaining, currentStep, language]);
-
-  // Trigger completion safely with latest state when countdown reaches 0
-  useEffect(() => {
-    if (isActive && secondsRemaining === 0 && currentStep !== 'completed' && currentStep !== 'intro') {
-      handleCompleteRoutine();
-    }
-  });
-
-  // Step 2 animation loop for accommodation ring
+  // Step 2 animation loop for accommodation ring (GPU scale3d via refs -> zero layout thrashing)
   useEffect(() => {
     if (currentStep === 'accommodation' && isActive) {
       let phase = 0;
+      let lastIsFar = false;
       const animate = () => {
         phase += 0.035;
-        setFocusProgress((Math.sin(phase) + 1) * 50);
+        const progress = (Math.sin(phase) + 1) * 50; // 0..100
+        const outerScale = 0.34 + (progress / 100) * 0.66;
+        const innerScale = 0.30 + (progress / 100) * 0.70;
+        if (accOuterRingRef.current) {
+          accOuterRingRef.current.style.transform = `scale3d(${outerScale.toFixed(4)}, ${outerScale.toFixed(4)}, 1)`;
+        }
+        if (accInnerDotRef.current) {
+          accInnerDotRef.current.style.transform = `scale3d(${innerScale.toFixed(4)}, ${innerScale.toFixed(4)}, 1)`;
+        }
+        const farNow = progress > 50;
+        if (farNow !== lastIsFar) {
+          lastIsFar = farNow;
+          setIsFarRelax(farNow);
+        }
         animRef.current = requestAnimationFrame(animate);
       };
       animRef.current = requestAnimationFrame(animate);
@@ -449,17 +448,8 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
     const newSelectedIds = [...selectedPatchIds, item.id];
 
     if (newSelectedIds.length === MATCH_COUNT) {
-      // MATCH SUCCESS (3 identical shapes matched!) -> silent confetti burst
-      try {
-        confetti({
-          particleCount: 45,
-          spread: 65,
-          origin: { y: 0.62 },
-          colors: ['#0f766e', '#14b8a6', '#f59e0b', '#3b82f6'],
-        });
-      } catch {
-        // Confetti fallback
-      }
+      // MATCH SUCCESS (3 identical shapes matched!) -> silent scoped confetti burst
+      fireCardConfetti({ particleCount: 42, spread: 65, originY: 0.62 });
       const newCombo = comboCount + 1;
       const nextMatchTotal = gaborMatchesCount + 1;
       setComboCount(newCombo);
@@ -517,7 +507,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
     }
   };
 
-  const handleCompleteRoutine = () => {
+  const handleCompleteRoutine = useCallback(() => {
     setIsActive(false);
     setCurrentStep('completed');
     const completePhrases: Record<string, string> = {
@@ -530,16 +520,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
     };
     audioGuide.speak(completePhrases[language] || completePhrases.ko, undefined, undefined, language);
 
-    try {
-      confetti({
-        particleCount: 100,
-        spread: 80,
-        origin: { y: 0.6 },
-        colors: ['#0f766e', '#14b8a6', '#f59e0b', '#3b82f6'],
-      });
-    } catch {
-      // Confetti fallback
-    }
+    fireCardConfetti({ particleCount: 80, spread: 75, originY: 0.6 });
 
     const newSession = addSession({
       date: new Date().toISOString().split('T')[0],
@@ -554,7 +535,29 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
     if (onFinish) {
       onFinish(newSession);
     }
-  };
+  }, [language, fireCardConfetti, gaborMatchesCount, comboCount, fatigueBefore, fatigueAfter, onFinish]);
+
+  // Step transitions & completion safely outside setState updaters
+  useEffect(() => {
+    if (!isActive) return;
+
+    if (secondsRemaining === 90 && currentStep === 'gabor') {
+      setCurrentStep('accommodation');
+      const accPhrases: Record<string, string> = {
+        ko: '잘하셨습니다! 이제 30초 동안 화면 중앙 원근 조절 링을 따라 눈 근육을 이완하세요.',
+        en: 'Well done! Now follow the breathing ring for 30 seconds to relax your focusing muscles.',
+        ja: '素晴らしいです！30秒間、画面中央のピント調整リングを見つめてリラックスしましょう。',
+        zh: '太棒了！现在请跟随中央变焦环凝视30秒，放松睫状肌。',
+        es: '¡Bien hecho! Siga el anillo de enfoque durante 30 segundos para relajar su vista.',
+        fr: 'Bravo ! Suivez l’anneau de mise au point pendant 30 secondes pour détendre vos yeux.',
+      };
+      audioGuide.speak(accPhrases[language] || accPhrases.ko, undefined, undefined, language);
+    } else if (secondsRemaining === 60 && currentStep === 'accommodation') {
+      setCurrentStep('stretching');
+    } else if (secondsRemaining === 0 && currentStep !== 'completed' && currentStep !== 'intro') {
+      handleCompleteRoutine();
+    }
+  }, [isActive, secondsRemaining, currentStep, language, handleCompleteRoutine]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -563,7 +566,12 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
+    <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
+      <canvas
+        ref={confettiCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 w-full h-full z-20"
+      />
       {/* Header bar with timer and step indicators */}
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2.5">
@@ -919,26 +927,24 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
               : '화면 중앙에서 숨쉬듯 커지고 작아지는 원근 링을 눈동자로 편안하게 응시하세요.'}
           </div>
 
-          {/* Accommodation Focus Target */}
-          <div className="h-64 sm:h-72 bg-slate-900 rounded-3xl flex items-center justify-center relative overflow-hidden shadow-inner">
+          {/* Accommodation Focus Target (GPU compositor scale3d only to prevent Android WebView white flicker) */}
+          <div
+            className="h-64 sm:h-72 bg-slate-900 rounded-3xl flex items-center justify-center relative overflow-hidden"
+            style={{ transform: 'translateZ(0)', isolation: 'isolate' }}
+          >
             <div
-              className="rounded-full border-4 border-teal-400 flex items-center justify-center transition-all duration-75 shadow-[0_0_30px_rgba(45,212,191,0.5)]"
-              style={{
-                width: `${60 + focusProgress * 1.4}px`,
-                height: `${60 + focusProgress * 1.4}px`,
-              }}
-            >
-              <div
-                className="rounded-full bg-teal-300 transition-all duration-75"
-                style={{
-                  width: `${16 + focusProgress * 0.4}px`,
-                  height: `${16 + focusProgress * 0.4}px`,
-                }}
-              />
-            </div>
+              ref={accOuterRingRef}
+              className="w-[196px] h-[196px] rounded-full border-[5px] border-teal-400 flex items-center justify-center will-change-transform"
+              style={{ transform: 'scale3d(0.34, 0.34, 1)' }}
+            />
+            <div
+              ref={accInnerDotRef}
+              className="absolute w-[56px] h-[56px] rounded-full bg-teal-300 will-change-transform pointer-events-none"
+              style={{ transform: 'scale3d(0.30, 0.30, 1)' }}
+            />
 
             <div className="absolute bottom-3 text-xs font-mono text-teal-300">
-              {focusProgress > 50
+              {isFarRelax
                 ? (language === 'en' ? '● Relax as if looking far away' : language === 'ja' ? '● 遠くを見るようにリラックス' : language === 'zh' ? '● 如眺望远方般放松' : language === 'es' ? '● Relájese como si mirara a lo lejos' : language === 'fr' ? '● Détendez-vous comme au loin' : '● 먼 곳을 바라보듯 이완')
                 : (language === 'en' ? '○ Focus gently on the center' : language === 'ja' ? '○ 近くに意識を集中' : language === 'zh' ? '○ 聚焦近处目标' : language === 'es' ? '○ Enfoque suavemente cerca' : language === 'fr' ? '○ Concentrez-vous doucement' : '○ 가까운 곳에 집중')}
             </div>

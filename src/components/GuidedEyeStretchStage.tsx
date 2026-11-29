@@ -421,9 +421,10 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
 
       {/* Main Gaze Tracking Arena (Dark Obsidian Anti-Glare Canvas) */}
       <div
-        className={`relative rounded-3xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center shadow-inner ${
+        className={`relative rounded-3xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center ${
           compact ? 'h-56 sm:h-64' : 'h-64 sm:h-76'
         }`}
+        style={{ transform: 'translateZ(0)', isolation: 'isolate' }}
       >
         {/* Subtle Reference Track Geometry */}
         <svg
@@ -501,26 +502,25 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
         {/* Center anchor crosshair (very subtle) */}
         <div className="w-2 h-2 rounded-full bg-slate-700/80 pointer-events-none" />
 
-        {/* Gaze Target or Expanding/Contracting Accommodation Ring */}
+        {/* Gaze Target or Expanding/Contracting Accommodation Ring (GPU scale3d only) */}
         {currentExercise.id === 'accommodation' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center pb-8 pointer-events-none">
-            <div
-              className="rounded-full border-4 border-teal-400 flex items-center justify-center transition-all duration-75 shadow-[0_0_30px_rgba(45,212,191,0.5)]"
-              style={{
-                width: `${(compact ? 52 : 58) + targetPos.focusProgress * (compact ? 1.05 : 1.25)}px`,
-                height: `${(compact ? 52 : 58) + targetPos.focusProgress * (compact ? 1.05 : 1.25)}px`,
-              }}
-            >
+            <div className="relative flex items-center justify-center w-[184px] h-[184px]">
               <div
-                className="rounded-full bg-teal-300 transition-all duration-75"
+                className="w-[180px] h-[180px] rounded-full border-[5px] border-teal-400 will-change-transform"
                 style={{
-                  width: `${14 + targetPos.focusProgress * 0.36}px`,
-                  height: `${14 + targetPos.focusProgress * 0.36}px`,
+                  transform: `scale3d(${(0.34 + (targetPos.focusProgress / 100) * 0.66).toFixed(4)}, ${(0.34 + (targetPos.focusProgress / 100) * 0.66).toFixed(4)}, 1)`,
+                }}
+              />
+              <div
+                className="absolute w-[52px] h-[52px] rounded-full bg-teal-300 will-change-transform"
+                style={{
+                  transform: `scale3d(${(0.30 + (targetPos.focusProgress / 100) * 0.70).toFixed(4)}, ${(0.30 + (targetPos.focusProgress / 100) * 0.70).toFixed(4)}, 1)`,
                 }}
               />
             </div>
 
-            <span className="mt-2.5 text-xs font-mono text-teal-300 tracking-tight">
+            <span className="mt-1 text-xs font-mono text-teal-300 tracking-tight">
               {targetPos.focusProgress > 50 ? farRelaxLabel : nearFocusLabel}
             </span>
           </div>

@@ -1,46 +1,116 @@
-import React, { useState, useEffect } from 'react';
-import { Sparkles, X, ExternalLink, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Sparkles } from 'lucide-react';
 import { isNativeApp } from '../utils/admobNative';
+import { AppLanguage } from '../types';
 
 interface AppOpenAdOverlayProps {
   isOpen: boolean;
   onDismiss: () => void;
-  triggerReason?: 'startup' | 'completion';
+  triggerReason?: 'navigation' | 'completion';
+  language?: AppLanguage;
 }
+
+type DisplayAdStatus = 'loading' | 'filled' | 'unfilled';
+
+const ADSENSE_CLIENT_ID = 'ca-pub-2281115817010682';
+const ADSENSE_DISPLAY_SLOT = '2118625088';
 
 export const AppOpenAdOverlay: React.FC<AppOpenAdOverlayProps> = ({
   isOpen,
   onDismiss,
-  triggerReason = 'startup',
+  triggerReason = 'navigation',
+  language = 'ko',
 }) => {
   const isNative = isNativeApp();
   const [secondsRemaining, setSecondsRemaining] = useState<number>(5);
   const [canSkip, setCanSkip] = useState<boolean>(false);
-
-  // AdMob Interstitial Ad Unit ID provided by user
-  const ADMOB_APP_OPEN_SLOT = '8542034027';
-  const ADMOB_CLIENT_ID = 'ca-pub-2281115817010682';
+  const [adStatus, setAdStatus] = useState<DisplayAdStatus>('loading');
+  const [openNonce, setOpenNonce] = useState<number>(0);
+  const insRef = useRef<HTMLModElement | null>(null);
 
   useEffect(() => {
-    if (!isOpen || isNative) return;
+    if (isOpen && !isNative) {
+      setOpenNonce((n) => n + 1);
+      setSecondsRemaining(5);
+      setCanSkip(false);
+      setAdStatus('loading');
+    }
+  }, [isOpen, isNative]);
 
-    setSecondsRemaining(5);
-    setCanSkip(false);
+  useEffect(() => {
+    if (!isOpen || isNative || openNonce === 0) return;
 
-    // Try to trigger AdSense/AdMob adsbygoogle push if script is loaded
-    try {
-      if (typeof window !== 'undefined') {
-        const adsbygoogle = (window as any).adsbygoogle || [];
-        adsbygoogle.push({});
+    const insEl = insRef.current;
+    let cancelled = false;
+    let rafId: number | null = null;
+
+    const markUnfilledAndUnlock = () => {
+      if (cancelled) return;
+      setAdStatus('unfilled');
+      setCanSkip(true);
+      setSecondsRemaining(0);
+    };
+
+    const syncStatusFromDom = () => {
+      if (cancelled || !insEl) return;
+      const status = insEl.getAttribute('data-ad-status');
+      if (status === 'unfilled') {
+        markUnfilledAndUnlock();
+        return;
       }
-    } catch {
-      // Graceful fallback
+      if (status === 'filled') {
+        setAdStatus('filled');
+        return;
+      }
+      const iframe = insEl.querySelector('iframe');
+      if (iframe && iframe.offsetHeight > 0) {
+        setAdStatus('filled');
+      }
+    };
+
+    const observer = insEl
+      ? new MutationObserver(() => {
+          syncStatusFromDom();
+        })
+      : null;
+
+    if (insEl && observer) {
+      observer.observe(insEl, {
+        attributes: true,
+        attributeFilter: ['data-ad-status', 'data-adsbygoogle-status', 'style'],
+        childList: true,
+        subtree: true,
+      });
     }
 
-    const timer = setInterval(() => {
+    rafId = requestAnimationFrame(() => {
+      if (cancelled || !insEl) return;
+      try {
+        if (!insEl.getAttribute('data-adsbygoogle-status') && insEl.offsetWidth > 0) {
+          const adsbygoogle = ((window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle =
+            (window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle || []);
+          adsbygoogle.push({});
+        }
+      } catch {
+        markUnfilledAndUnlock();
+      }
+    });
+
+    const unfilledCheckTimer = setTimeout(() => {
+      if (cancelled || !insEl) return;
+      const status = insEl.getAttribute('data-ad-status');
+      const iframe = insEl.querySelector('iframe');
+      if (status === 'filled' || (iframe && iframe.offsetHeight > 0)) {
+        setAdStatus('filled');
+      } else {
+        markUnfilledAndUnlock();
+      }
+    }, 3500);
+
+    const countdownTimer = setInterval(() => {
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
-          clearInterval(timer);
+          clearInterval(countdownTimer);
           setCanSkip(true);
           return 0;
         }
@@ -48,116 +118,148 @@ export const AppOpenAdOverlay: React.FC<AppOpenAdOverlayProps> = ({
       });
     }, 1000);
 
-    return () => clearInterval(timer);
-  }, [isOpen, isNative]);
+    return () => {
+      cancelled = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      clearTimeout(unfilledCheckTimer);
+      clearInterval(countdownTimer);
+      observer?.disconnect();
+    };
+  }, [isOpen, isNative, openNonce]);
 
   if (isNative || !isOpen) return null;
 
+  const reasonLabel =
+    triggerReason === 'completion'
+      ? language === 'en'
+        ? 'Session Complete'
+        : language === 'ja'
+        ? 'トレーニング完了'
+        : language === 'zh'
+        ? '训练完成'
+        : language === 'es'
+        ? 'Sesión completada'
+        : language === 'fr'
+        ? 'Séance terminée'
+        : '훈련 완료'
+      : language === 'en'
+      ? 'Sponsored'
+      : language === 'ja'
+      ? 'スポンサー'
+      : language === 'zh'
+      ? '赞助广告'
+      : language === 'es'
+      ? 'Patrocinado'
+      : language === 'fr'
+      ? 'Sponsorisé'
+      : '스폰서 광고';
+
+  const closeLabel =
+    language === 'en'
+      ? 'Continue to App'
+      : language === 'ja'
+      ? 'アプリへ戻る'
+      : language === 'zh'
+      ? '返回应用'
+      : language === 'es'
+      ? 'Volver a la app'
+      : language === 'fr'
+      ? "Retour à l'app"
+      : '앱으로 돌아가기';
+
+  const countdownLabel =
+    language === 'en'
+      ? `Close in ${secondsRemaining}s`
+      : language === 'ja'
+      ? `閉じるまで ${secondsRemaining}秒`
+      : language === 'zh'
+      ? `${secondsRemaining}秒后可关闭`
+      : language === 'es'
+      ? `Cerrar en ${secondsRemaining}s`
+      : language === 'fr'
+      ? `Fermer dans ${secondsRemaining}s`
+      : `${secondsRemaining}초 후 닫기 가능`;
+
+  const unfilledNotice =
+    language === 'en'
+      ? 'No ad is currently available. You can close this window right away.'
+      : language === 'ja'
+      ? '現在表示できる広告がありません。すぐ閉じて続けられます。'
+      : language === 'zh'
+      ? '暂无可展示的广告，您可以立即关闭继续使用。'
+      : language === 'es'
+      ? 'No hay anuncios disponibles ahora. Puede cerrar esta ventana.'
+      : language === 'fr'
+      ? 'Aucune annonce disponible pour le moment. Vous pouvez fermer.'
+      : '현재 표시할 광고가 없습니다. 바로 닫고 계속 이용하실 수 있습니다.';
+
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/95 text-white backdrop-blur-md animate-in fade-in duration-200 select-none"
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/95 text-slate-100 backdrop-blur-md animate-in fade-in duration-200 select-none"
       role="dialog"
       aria-modal="true"
-      aria-label="앱 오프닝 스폰서 광고"
+      aria-label="Google AdSense 전체 디스플레이 광고"
     >
       {/* Top Header Bar */}
       <div className="w-full max-w-lg mx-auto px-4 py-3 flex items-center justify-between border-b border-slate-800/80">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-teal-600 flex items-center justify-center shadow-xs">
+        <div className="flex items-center gap-2 text-xs text-slate-300">
+          <div className="w-7 h-7 rounded-lg bg-teal-700 flex items-center justify-center shrink-0">
             <Sparkles className="w-4 h-4 text-white" />
           </div>
-          <div>
-            <span className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
-              <span>눈건강 3분</span>
-              <span className="text-[10px] bg-slate-800 text-teal-300 px-1.5 py-0.5 rounded font-mono">
-                {triggerReason === 'startup' ? '앱 로딩' : '훈련 완료'}
-              </span>
-            </span>
-          </div>
+          <span className="font-bold text-slate-100">AD</span>
+          <span aria-hidden="true" className="text-slate-600">·</span>
+          <span className="text-slate-400">{reasonLabel}</span>
         </div>
 
-        {/* Skip / Dismiss Button with Countdown */}
         <div className="flex items-center gap-2">
           {!canSkip ? (
-            <span className="text-xs font-medium text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
-              광고 건너뛰기까지 <strong className="text-teal-400 font-bold">{secondsRemaining}초</strong>
+            <span className="text-xs font-medium text-slate-400 bg-slate-900 px-3 py-1.5 rounded-full border border-slate-800 tabular-nums">
+              {countdownLabel}
             </span>
           ) : (
             <button
+              type="button"
               onClick={onDismiss}
-              className="px-3 py-1 bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold rounded-full transition-all flex items-center gap-1 cursor-pointer shadow-md animate-pulse"
+              className="min-h-[44px] px-4 py-2 bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold rounded-full transition-colors flex items-center gap-1.5 cursor-pointer shadow-md"
             >
-              <span>앱으로 이동하기</span>
-              <X className="w-3.5 h-3.5" />
+              <span>{closeLabel}</span>
+              <X className="w-4 h-4" />
             </button>
           )}
         </div>
       </div>
 
-      {/* Main Ad Content Container (Centered) */}
-      <div className="flex-1 w-full max-w-md mx-auto px-4 py-6 flex flex-col justify-center items-center text-center">
-        {/* Real AdMob Web / AdSense Slot */}
-        <div className="w-full min-h-[280px] sm:min-h-[340px] bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl flex flex-col justify-between relative overflow-hidden">
-          {/* Ad Tag Badge */}
-          <div className="flex items-center justify-between pb-2">
-            <span className="bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-extrabold px-2 py-0.5 rounded tracking-widest uppercase">
-              Google AdMob · AD
-            </span>
-            <span className="text-[10px] font-mono text-slate-400">
-              단위: ca-app-pub-.../8542
-            </span>
-          </div>
+      {/* Main AdSense Display Unit */}
+      <div className="flex-1 w-full max-w-md mx-auto px-4 py-6 flex flex-col justify-center items-center">
+        <div className="w-full min-h-[280px] bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col justify-center">
+          <ins
+            key={openNonce}
+            ref={insRef}
+            className="adsbygoogle"
+            style={{ display: 'block', width: '100%', minHeight: '250px' }}
+            data-ad-client={ADSENSE_CLIENT_ID}
+            data-ad-slot={ADSENSE_DISPLAY_SLOT}
+            data-ad-format="auto"
+            data-full-width-responsive="true"
+          />
 
-          {/* AdMob Injected Element */}
-          <div className="w-full my-auto py-2">
-            <ins
-              className="adsbygoogle"
-              style={{ display: 'block', minHeight: '180px' }}
-              data-ad-client={ADMOB_CLIENT_ID}
-              data-ad-slot={ADMOB_APP_OPEN_SLOT}
-              data-ad-format="auto"
-              data-full-width-responsive="true"
-            />
-
-            {/* Visual Sponsor Content Fallback (Guaranteed Rich Presentation) */}
-            <div className="space-y-3 pt-2">
-              <div className="w-16 h-16 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-teal-400 mx-auto flex items-center justify-center">
-                <ShieldCheck className="w-9 h-9" />
-              </div>
-
-              <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-white">
-                  안과 전문 추천 눈 건강 솔루션
-                </h3>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                  초고함량 루테인 지아잔틴 & 아스타잔틴 복합 포뮬러<br />
-                  장시간 스마트폰 시청 및 노안 침침함 집중 케어
-                </p>
-              </div>
-
-              <div className="pt-2 flex justify-center">
-                <a
-                  href="https://www.google.com/search?q=%EB%88%88+%ED%94%BC%EB%A1%9C+%EB%A3%A8%ED%85%8C%EC%9D%B8+%EC%A7%80%EC%95%84%EC%9E%94%ED%8B%B4"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-500 active:scale-98 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
-                >
-                  <span>스폰서 혜택 바로 확인하기</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
+          {adStatus === 'unfilled' && (
+            <div className="pt-4 text-center space-y-3">
+              <p className="text-xs text-slate-400 leading-relaxed">{unfilledNotice}</p>
+              <button
+                type="button"
+                onClick={onDismiss}
+                className="w-full min-h-[48px] px-4 py-2.5 bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold rounded-2xl transition-colors cursor-pointer"
+              >
+                {closeLabel}
+              </button>
             </div>
-          </div>
-
-          <p className="text-[10px] text-slate-400 pt-2 border-t border-slate-800/80">
-            본 무료 애플리케이션은 Google AdMob 광고를 통해 지속적으로 업데이트됩니다.
-          </p>
+          )}
         </div>
       </div>
 
-      {/* Bottom Progress & Skip Bar */}
+      {/* Bottom Progress & Skip Control */}
       <div className="w-full max-w-lg mx-auto px-4 pb-6 pt-2 space-y-3">
-        {/* Progress Bar */}
         <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
           <div
             className="bg-teal-500 h-full transition-all duration-1000 ease-linear rounded-full"
@@ -166,16 +268,19 @@ export const AppOpenAdOverlay: React.FC<AppOpenAdOverlayProps> = ({
         </div>
 
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-400 text-[11px]">
-            {canSkip ? '광고 시청이 완료되었습니다.' : `${secondsRemaining}초 후 닫기 가능`}
+          <span className="text-slate-400 text-[11px] tabular-nums">
+            {canSkip ? closeLabel : countdownLabel}
           </span>
 
-          <button
-            onClick={onDismiss}
-            className="text-xs text-slate-300 hover:text-white underline font-semibold cursor-pointer"
-          >
-            {canSkip ? '광고 닫기 (바로 시작)' : '앱으로 건너뛰기'}
-          </button>
+          {canSkip && (
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="min-h-[44px] px-2 text-xs text-slate-200 hover:text-white underline font-semibold cursor-pointer"
+            >
+              {closeLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>
