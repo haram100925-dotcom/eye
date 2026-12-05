@@ -28,8 +28,27 @@ import { getTranslation } from '../utils/i18n';
 interface GaborStageGameProps {
   targetGroup: TargetGroup;
   voiceEnabled: boolean;
-  onSessionComplete?: () => void;
+  onSessionComplete?: (shouldShowAd: boolean) => void;
   language?: AppLanguage;
+}
+
+const STAGE_AD_COUNT_KEY = 'cronya_stage_ad_clear_count';
+const STAGE_AD_INTERVAL = 3;
+let memoryStageClearCount = 0;
+
+function recordStageClearAndCheckAd(): boolean {
+  let next = memoryStageClearCount + 1;
+  try {
+    const saved = parseInt(localStorage.getItem(STAGE_AD_COUNT_KEY) || '0', 10);
+    if (!Number.isNaN(saved) && saved >= 0) {
+      next = saved + 1;
+    }
+    localStorage.setItem(STAGE_AD_COUNT_KEY, String(next));
+  } catch {
+    // Fallback to in-memory counter
+  }
+  memoryStageClearCount = next;
+  return next % STAGE_AD_INTERVAL === 0;
 }
 
 interface GridPatch {
@@ -328,8 +347,10 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
       accuracy: totalAttempts > 0 ? Math.round((successfulAttempts / totalAttempts) * 100) : 100,
     });
 
+    const shouldShowAd = recordStageClearAndCheckAd();
+
     if (onSessionComplete) {
-      onSessionComplete();
+      onSessionComplete(shouldShowAd);
     }
   };
 
@@ -354,13 +375,13 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-teal-800">{t.stages.title}</span>
-            <span className="text-[11px] text-slate-400">·</span>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-sm font-bold text-teal-800">{t.stages.title}</span>
+            <span className="text-xs sm:text-sm text-slate-400">·</span>
+            <span className="text-xs sm:text-sm text-slate-500">
               {isPlaying ? `${t.stages.stageLabel} ${currentStage.level}` : t.stages.badge}
             </span>
           </div>
-          <h2 className="text-sm font-bold text-slate-900">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900">
             {isPlaying ? `${t.stages.stageLabel} ${currentStage.level}: ${currentStage.subtitle}` : t.stages.desc}
           </h2>
         </div>
@@ -384,7 +405,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
       {/* NOT IN GAME: STAGE SELECTION GRID */}
       {!isPlaying && !isCompleted && !isFailed && (
         <div className="space-y-4">
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
             {t.stages.desc}
           </p>
 
@@ -399,7 +420,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                   key={st.level}
                   onClick={() => isUnlocked && handleStartLevel(st.level)}
                   disabled={!isUnlocked}
-                  className={`p-3 rounded-2xl border text-left transition-all relative min-h-[90px] flex flex-col justify-between cursor-pointer ${
+                  className={`p-3 rounded-2xl border text-left transition-all relative min-h-[104px] flex flex-col justify-between cursor-pointer ${
                     isCurrent
                       ? 'bg-teal-50/80 border-teal-500 ring-2 ring-teal-500/20 shadow-xs'
                       : isUnlocked
@@ -409,24 +430,24 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className={`text-xs font-extrabold font-mono ${
-                        isCurrent ? 'text-teal-700' : isUnlocked ? 'text-slate-700' : 'text-slate-400'
+                      className={`text-sm font-extrabold font-mono ${
+                        isCurrent ? 'text-teal-700' : isUnlocked ? 'text-slate-800' : 'text-slate-400'
                       }`}
                     >
                       Lv.{st.level}
                     </span>
                     {isUnlocked ? (
-                      <Unlock className="w-3.5 h-3.5 text-teal-600" />
+                      <Unlock className="w-4 h-4 text-teal-600" />
                     ) : (
-                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                      <Lock className="w-4 h-4 text-slate-400" />
                     )}
                   </div>
 
                   <div>
-                    <h4 className="text-[12px] font-bold text-slate-900 truncate">
+                    <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                       {st.subtitle}
                     </h4>
-                    <span className="text-[10px] text-slate-500 line-clamp-1">
+                    <span className="text-xs sm:text-sm text-slate-600 line-clamp-1">
                       {st.type === 'stereogram_depth'
                         ? '3D Stereogram'
                         : language === 'en'
@@ -447,11 +468,11 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
             })}
           </div>
 
-          <div className="bg-teal-50/60 border border-teal-100 rounded-2xl p-3.5 flex items-center justify-between">
+          <div className="bg-teal-50/60 border border-teal-100 rounded-2xl p-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Trophy className="w-5 h-5 text-teal-700 shrink-0" />
               <div>
-                <p className="text-xs font-bold text-teal-900">
+                <p className="text-base font-bold text-teal-900">
                   {language === 'en'
                     ? `Unlocked Level: ${unlockedLevel} / 10`
                     : language === 'ja'
@@ -464,7 +485,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                     ? `Niveau débloqué : ${unlockedLevel} / 10`
                     : `현재 해금 단계: ${unlockedLevel}단계 / 10단계`}
                 </p>
-                <p className="text-[11px] text-teal-700">
+                <p className="text-sm sm:text-base text-teal-700 leading-relaxed">
                   {language === 'en'
                     ? 'Clear each stage to automatically unlock the next challenge.'
                     : language === 'ja'
@@ -481,7 +502,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
             </div>
             <button
               onClick={() => handleStartLevel(unlockedLevel)}
-              className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors shrink-0 cursor-pointer"
+              className="px-4 py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-xs transition-colors shrink-0 cursor-pointer"
             >
               {language === 'en' ? 'Start Level' : language === 'ja' ? '挑戦開始' : language === 'zh' ? '开始挑战' : language === 'es' ? 'Comenzar' : language === 'fr' ? 'Commencer' : '도전 시작'}
             </button>
@@ -494,13 +515,13 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
         <div className="space-y-3">
           {/* Target Indicator Bar (for find_target or stereogram) */}
           {currentStage.type === 'find_target' && (
-            <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-2xl p-2.5 px-3">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-2xl p-3 px-3.5">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Target className="w-4 h-4 text-amber-700" />
-                <span className="text-xs font-bold text-amber-950">
+                <span className="text-base font-bold text-amber-950">
                   {language === 'en' ? 'Target Angle:' : language === 'ja' ? '目標の向き:' : language === 'zh' ? '目标方向:' : language === 'es' ? 'Ángulo objetivo:' : language === 'fr' ? 'Angle cible :' : '목표 방향:'}
                 </span>
-                <span className="text-xs font-extrabold text-amber-900 bg-amber-200/80 px-2 py-0.5 rounded-md">
+                <span className="text-base font-extrabold text-amber-900 bg-amber-200/80 px-2.5 py-0.5 rounded-md">
                   {getLocalizedOrientationInfo(targetOrientation, language).label} ({getLocalizedOrientationInfo(targetOrientation, language).symbol})
                 </span>
                 <GaborPatchCanvas
@@ -511,15 +532,15 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                   isTargetIndicator
                 />
               </div>
-              <div className="text-xs font-bold text-amber-900 font-mono">
+              <div className="text-base font-bold text-amber-900 font-mono">
                 {matchesFound} / {currentStage.targetCount}
               </div>
             </div>
           )}
 
           {currentStage.type === 'match_pair' && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs px-1 text-slate-600">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-base px-1 text-slate-700">
                 <span>
                   {language === 'en'
                     ? '💡 Tap 2 patches with the exact same stripe angle'
@@ -533,7 +554,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                     ? '💡 Touchez 2 patchs avec la même inclinaison de rayures'
                     : '💡 같은 방향의 패치 2개를 찾아 터치하세요'}
                 </span>
-                <span className="font-bold text-teal-700 font-mono">
+                <span className="font-bold text-teal-700 font-mono shrink-0">
                   {language === 'en'
                     ? `Pairs: ${matchesFound} / ${currentStage.targetCount}`
                     : language === 'ja'
@@ -552,7 +573,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                 if (!sel) return null;
                 const info = getLocalizedOrientationInfo(sel.orientation, language);
                 return (
-                  <div className="flex items-center justify-between px-3 py-2 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-950 font-bold animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between px-3.5 py-2.5 bg-amber-50 border border-amber-300 rounded-xl text-base text-amber-950 font-bold animate-in fade-in duration-150">
                     <div className="flex items-center gap-2.5">
                       <GaborPatchCanvas
                         size={36}
@@ -579,7 +600,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                     <button
                       type="button"
                       onClick={() => setFirstSelectedId(null)}
-                      className="text-[11px] text-amber-700 underline font-medium hover:text-amber-900 cursor-pointer"
+                      className="text-sm text-amber-700 underline font-semibold hover:text-amber-900 cursor-pointer shrink-0"
                     >
                       {language === 'en' ? 'Cancel' : language === 'ja' ? '取消' : language === 'zh' ? '取消' : language === 'es' ? 'Cancelar' : language === 'fr' ? 'Annuler' : '취소'}
                     </button>
@@ -618,7 +639,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
           {/* STEREOGRAM SPECIAL STAGE */}
           {currentStage.type === 'stereogram_depth' && (
             <div className="space-y-3">
-              <div className="text-center text-xs text-slate-600">
+              <div className="text-center text-base sm:text-lg text-slate-700 leading-relaxed">
                 {language === 'en'
                   ? 'Gaze past the image with parallel eyes until 3D depth emerges. What shape is hidden?'
                   : language === 'ja'
@@ -643,7 +664,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                     <button
                       key={shape}
                       onClick={() => handleStereogramSolve(shape)}
-                      className="py-2.5 px-2 bg-white border border-slate-200 hover:bg-teal-50 hover:border-teal-300 rounded-xl text-xs font-semibold text-slate-800 transition-colors cursor-pointer"
+                      className="py-3 px-2 bg-white border border-slate-200 hover:bg-teal-50 hover:border-teal-300 rounded-xl text-base font-bold text-slate-800 transition-colors cursor-pointer"
                     >
                       {shape === 'heart'
                         ? (language === 'en' ? 'Heart' : language === 'ja' ? 'ハート' : language === 'zh' ? '爱心' : language === 'es' ? 'Corazón' : language === 'fr' ? 'Cœur' : '하트')
@@ -669,8 +690,8 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
             <Trophy className="w-8 h-8" />
           </div>
 
-          <div className="space-y-1">
-            <h3 className="text-lg font-extrabold text-slate-900">
+          <div className="space-y-1.5">
+            <h3 className="text-xl font-extrabold text-slate-900">
               {language === 'en'
                 ? `Stage ${currentStage.level} Cleared!`
                 : language === 'ja'
@@ -683,7 +704,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                 ? `Niveau ${currentStage.level} Réussi !`
                 : `${currentStage.level}단계 클리어 성공!`}
             </h3>
-            <p className="text-xs text-slate-600">{currentStage.description}</p>
+            <p className="text-base sm:text-lg text-slate-700 leading-relaxed">{currentStage.description}</p>
           </div>
 
           {/* Stars based on remaining time */}
@@ -696,9 +717,9 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => handleStartLevel(selectedLevel)}
-              className="h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer"
+              className="h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-4 h-4" />
               <span>{t.stages.retryBtn}</span>
             </button>
             <button
@@ -709,7 +730,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
                   setIsCompleted(false);
                 }
               }}
-              className="h-11 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs flex items-center justify-center gap-1 transition-colors shadow-sm cursor-pointer"
+              className="h-12 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-colors shadow-sm cursor-pointer"
             >
               <span>{selectedLevel < 10 ? t.stages.nextStageBtn : t.settings.close}</span>
               <ChevronRight className="w-4 h-4" />
@@ -726,19 +747,19 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
           </div>
 
           <div className="space-y-1">
-            <h3 className="text-lg font-extrabold text-slate-900">{t.stages.stageFailTitle}</h3>
+            <h3 className="text-xl font-extrabold text-slate-900">{t.stages.stageFailTitle}</h3>
           </div>
 
           <div className="flex gap-2">
             <button
               onClick={() => setIsFailed(false)}
-              className="flex-1 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
+              className="flex-1 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm sm:text-base transition-colors cursor-pointer"
             >
               {t.settings.close}
             </button>
             <button
               onClick={() => handleStartLevel(selectedLevel)}
-              className="flex-1 h-11 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs transition-colors shadow-sm cursor-pointer"
+              className="flex-1 h-12 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm sm:text-base transition-colors shadow-sm cursor-pointer"
             >
               {t.stages.retryBtn}
             </button>

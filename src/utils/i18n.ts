@@ -211,6 +211,15 @@ export interface Translations {
     resetTitle: string;
     resetBtn: string;
     resetConfirm: string;
+    toolsTitle: string;
+    toolsSubtitle: string;
+    patternDesc: string;
+    visionTestDesc: string;
+    statsDesc: string;
+    utilitiesTitle: string;
+    remindersDesc: string;
+    shareDesc: string;
+    backToRoutine: string;
   };
   orientations: {
     horizontal: string;
@@ -432,6 +441,15 @@ export const translations: Record<AppLanguage, Translations> = {
       resetTitle: '데이터 초기화',
       resetBtn: '모든 데이터 및 기록 초기화',
       resetConfirm: '모든 훈련 기록과 설정이 초기화됩니다. 계속하시겠습니까?',
+      toolsTitle: '추가 훈련 및 시력 도구',
+      toolsSubtitle: '필요할 때 바로 열어보는 패턴·시력측정·기록통계',
+      patternDesc: '일일 대형 패턴 & 내 사진 가보르 변환',
+      visionTestDesc: '란돌트 고리 좌·우·양안 자가 시력 체크',
+      statsDesc: '연속 훈련 일수 및 피로도 변화 확인',
+      utilitiesTitle: '알림 및 공유',
+      remindersDesc: '매일 원하는 시간에 눈 건강 알림 받기',
+      shareDesc: '가족·지인에게 앱 링크와 QR코드 공유',
+      backToRoutine: '3분 루틴으로 돌아가기',
     },
     orientations: {
       horizontal: '수평 (0°)',
@@ -651,6 +669,15 @@ export const translations: Record<AppLanguage, Translations> = {
       resetTitle: 'Data Reset',
       resetBtn: 'Reset All Data & Logs',
       resetConfirm: 'All training history and preferences will be permanently cleared. Proceed?',
+      toolsTitle: 'Additional Training & Tools',
+      toolsSubtitle: 'Open patterns, acuity exam, or training analytics anytime',
+      patternDesc: 'Daily large patterns & custom photo Gabor mosaic',
+      visionTestDesc: 'Self visual acuity check with Landolt C ring',
+      statsDesc: 'View streak days and eye fatigue trends',
+      utilitiesTitle: 'Reminders & Share',
+      remindersDesc: 'Schedule daily eye care reminder notifications',
+      shareDesc: 'Share app link and QR code with family',
+      backToRoutine: 'Back to 3-Min Routine',
     },
     orientations: {
       horizontal: 'Horizontal (0°)',
@@ -870,6 +897,15 @@ export const translations: Record<AppLanguage, Translations> = {
       resetTitle: 'データ初期化',
       resetBtn: '全記録・設定をリセット',
       resetConfirm: 'すべてのトレーニング記録と設定が初期化されます。よろしいですか？',
+      toolsTitle: '追加トレーニング＆分析ツール',
+      toolsSubtitle: 'パターン生成・視力測定・健康記録を必要な時に開けます',
+      patternDesc: '大画面デイリーパターン＆写真ガボール変換',
+      visionTestDesc: 'ランドルト環による左・右・両眼セルフ測定',
+      statsDesc: '連続日数や目の疲労改善グラフを確認',
+      utilitiesTitle: '通知＆共有',
+      remindersDesc: '毎日のアイケア通知時刻を設定',
+      shareDesc: '家族や友人にQRコード・リンクを共有',
+      backToRoutine: '3分ルーティンに戻る',
     },
     orientations: {
       horizontal: '水平 (0°)',
@@ -1089,6 +1125,15 @@ export const translations: Record<AppLanguage, Translations> = {
       resetTitle: '重置所有数据',
       resetBtn: '重置数据与全部记录',
       resetConfirm: '所有历史训练数据和个性化设置都将被清空。确定要继续吗？',
+      toolsTitle: '更多训练与分析工具',
+      toolsSubtitle: '按需开启图案生成、视力自测与训练记录统计',
+      patternDesc: '每日大屏图案与自定义照片伽博转换',
+      visionTestDesc: '标准兰氏环左眼、右眼及双眼视力自测',
+      statsDesc: '查看连续训练天数与眼疲劳改善趋势',
+      utilitiesTitle: '提醒与分享',
+      remindersDesc: '设置每日定时护眼训练提醒',
+      shareDesc: '通过二维码和链接与亲友分享',
+      backToRoutine: '返回3分钟日常',
     },
     orientations: {
       horizontal: '水平 (0°)',
@@ -1308,6 +1353,15 @@ export const translations: Record<AppLanguage, Translations> = {
       resetTitle: 'Restablecer Datos',
       resetBtn: 'Borrar Todos los Datos y Registros',
       resetConfirm: 'Se borrarán todos los registros y ajustes. ¿Desea continuar?',
+      toolsTitle: 'Herramientas Adicionales',
+      toolsSubtitle: 'Abra patrones, test visual o estadísticas cuando lo necesite',
+      patternDesc: 'Patrón diario grande y mosaico de su foto',
+      visionTestDesc: 'Autoevaluación de agudeza con anillo de Landolt',
+      statsDesc: 'Consulte su racha diaria y alivio de fatiga',
+      utilitiesTitle: 'Recordatorios y Compartir',
+      remindersDesc: 'Programe alertas diarias de cuidado visual',
+      shareDesc: 'Comparta el enlace y código QR de la app',
+      backToRoutine: 'Volver a Rutina 3 Min',
     },
     orientations: {
       horizontal: 'Horizontal (0°)',
@@ -1527,6 +1581,15 @@ export const translations: Record<AppLanguage, Translations> = {
       resetTitle: 'Réinitialiser les Données',
       resetBtn: 'Effacer Toutes les Données & Historique',
       resetConfirm: 'Toutes vos données d’entraînement seront effacées. Continuer ?',
+      toolsTitle: 'Outils Complémentaires',
+      toolsSubtitle: 'Accédez aux motifs, au test visuel et aux statistiques',
+      patternDesc: 'Grand motif du jour et photo en mosaïque Gabor',
+      visionTestDesc: 'Auto-test d’acuité avec anneau de Landolt',
+      statsDesc: 'Consultez votre série et l’évolution visuelle',
+      utilitiesTitle: 'Rappels & Partage',
+      remindersDesc: 'Planifiez des rappels quotidiens pour vos yeux',
+      shareDesc: 'Partagez le lien et le QR code avec vos proches',
+      backToRoutine: 'Retour à la Routine 3 Min',
     },
     orientations: {
       horizontal: 'Horizontal (0°)',

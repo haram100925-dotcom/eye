@@ -266,11 +266,11 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-teal-800">{t.pattern.badge}</span>
-            <span className="text-[11px] text-slate-400">·</span>
-            <span className="text-[11px] text-slate-500">{t.pattern.subBadge}</span>
+            <span className="text-sm font-bold text-teal-800">{t.pattern.badge}</span>
+            <span className="text-xs sm:text-sm text-slate-400">·</span>
+            <span className="text-xs sm:text-sm text-slate-500">{t.pattern.subBadge}</span>
           </div>
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900">
             {activeTab === 'daily' ? t.pattern.dailyTab : t.pattern.customTab}
           </h2>
         </div>
@@ -279,7 +279,7 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
         <div className="flex items-center p-1 bg-slate-100 rounded-xl self-start sm:self-auto">
           <button
             onClick={() => setActiveTab('daily')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+            className={`px-3.5 py-2 text-sm font-bold rounded-lg transition-all cursor-pointer ${
               activeTab === 'daily'
                 ? 'bg-white text-teal-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -289,7 +289,7 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
           </button>
           <button
             onClick={() => setActiveTab('custom')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+            className={`px-3.5 py-2 text-sm font-bold rounded-lg transition-all cursor-pointer ${
               activeTab === 'custom'
                 ? 'bg-white text-teal-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -303,7 +303,7 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
       {/* TAB 1: DAILY SEEDED PATTERN (EXPANDED LARGE CANVAS) */}
       {activeTab === 'daily' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-teal-50/80 border border-teal-100 p-3 rounded-2xl text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-teal-50/80 border border-teal-100 p-3.5 rounded-2xl text-base">
             <div className="flex items-center gap-2 text-teal-900">
               <Calendar className="w-4 h-4 text-teal-700" />
               <span className="font-semibold">{todaySeedStr} {t.pattern.todayPattern}</span>
@@ -321,13 +321,13 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
                   </span>
                 );
               })()}
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-sm sm:text-base text-slate-600 font-mono">
                 ({dailyTotalTargets}{t.pattern.targetsHidden})
               </span>
             </div>
           </div>
 
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
             {t.pattern.guideText}{' '}
             <strong className="text-teal-900 font-bold bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
               {getLocalizedOrientationInfo(dailyTargetOrientation, language).label} ({getLocalizedOrientationInfo(dailyTargetOrientation, language).symbol})
@@ -346,21 +346,21 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button
               onClick={handleDownloadCanvas}
-              className="text-xs font-semibold text-slate-700 hover:text-slate-900 flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+              className="text-sm font-semibold text-slate-700 hover:text-slate-900 flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4" />
               <span>{t.pattern.downloadPng}</span>
             </button>
 
             {completedDailyTask ? (
-              <div className="flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 px-4 py-2 rounded-xl">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-teal-700 bg-teal-50 px-4 py-2.5 rounded-xl">
                 <Check className="w-4 h-4" />
                 <span>{t.pattern.completedBadge}</span>
               </div>
             ) : (
               <button
                 onClick={handleCompleteDaily}
-                className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>{t.pattern.foundAllBtn}</span>
@@ -374,12 +374,12 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
       {activeTab === 'custom' && (
         <div className="space-y-4">
           {/* Explanation Box answering user's question directly */}
-          <div className="p-3.5 rounded-2xl bg-teal-50/80 border border-teal-200/80 space-y-1.5">
-            <div className="flex items-center gap-2 text-teal-950 font-bold text-xs sm:text-sm">
-              <Focus className="w-4 h-4 text-teal-700 shrink-0" />
+          <div className="p-4 rounded-2xl bg-teal-50/80 border border-teal-200/80 space-y-2">
+            <div className="flex items-center gap-2 text-teal-950 font-bold text-base sm:text-lg">
+              <Focus className="w-4.5 h-4.5 text-teal-700 shrink-0" />
               <span>사진 가보르 모자이크 변환 원리</span>
             </div>
-            <p className="text-xs text-slate-700 leading-relaxed">
+            <p className="text-base text-slate-700 leading-relaxed">
               업로드하신 사진의 <strong>명암과 윤곽선 각도를 정밀 분석</strong>하여, 사진 전체가{' '}
               <strong>수십~수백 개의 과학적 가보르 패치 줄무늬로 이루어진 시력 자극 모자이크 이미지</strong>
               로 자동 변환 생성됩니다. 아래 <strong>[고화질 이미지 저장]</strong> 버튼으로 기기에 저장하실 수 있습니다.
@@ -534,13 +534,13 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
           </div>
 
           {/* Bottom Bar: Action & Download */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
-            <span className="text-slate-500 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base pt-1">
+            <span className="text-slate-700 text-sm sm:text-base leading-relaxed">
               💡 생성된 가보르 모자이크를 1분간 편안하게 응시하면 뇌의 흐릿함 보정 신경망이 단련됩니다.
             </span>
             <button
               onClick={handleDownloadCanvas}
-              className="text-xs font-bold text-white bg-teal-700 hover:bg-teal-800 flex items-center gap-1.5 px-4 py-2.5 rounded-xl shadow-sm transition-colors cursor-pointer"
+              className="text-sm font-bold text-white bg-teal-700 hover:bg-teal-800 flex items-center gap-1.5 px-4 py-2.5 rounded-xl shadow-sm transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>고화질 이미지 저장 (PNG)</span>

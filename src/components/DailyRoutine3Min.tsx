@@ -7,6 +7,7 @@ import {
   Flame,
   Award,
   Focus,
+  Moon,
 } from 'lucide-react';
 import { GaborPatchCanvas } from './GaborPatchCanvas';
 import {
@@ -24,6 +25,8 @@ interface DailyRoutineProps {
   targetGroup: TargetGroup;
   voiceEnabled: boolean;
   onFinish?: (session: TrainingSessionRecord) => void;
+  onOpenEyeRest?: () => void;
+  resetSignal?: number;
   language?: AppLanguage;
 }
 
@@ -78,6 +81,8 @@ function getShapeKey(p: Pick<PatchItem, 'orientation' | 'variety'>): string {
 export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
   voiceEnabled: _voiceEnabled,
   onFinish,
+  onOpenEyeRest,
+  resetSignal = 0,
   language = 'ko',
 }) => {
   const t = getTranslation(language);
@@ -359,6 +364,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
   ]);
 
   const handleStartRoutine = () => {
+    audioGuide.unlockAudio();
     setProgressiveTier(1);
     setGaborMatchesCount(0);
     setComboCount(0);
@@ -392,7 +398,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
     }
   };
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     setIsActive(false);
     setSecondsRemaining(TOTAL_SECONDS);
     setCurrentStep('intro');
@@ -403,7 +409,13 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
     setSuccessToast(null);
     setMismatchHint(null);
     audioGuide.stopSpeaking();
-  };
+  }, []);
+
+  useEffect(() => {
+    if (resetSignal > 0) {
+      handleReset();
+    }
+  }, [resetSignal, handleReset]);
 
   // Match strictly 3 IDENTICAL shapes (same orientation AND same stripe style/variety)
   const handleSelectGaborPatch = (item: PatchItem) => {
@@ -511,12 +523,12 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
     setIsActive(false);
     setCurrentStep('completed');
     const completePhrases: Record<string, string> = {
-      ko: '축하합니다! 오늘의 3분 루틴을 모두 완료하셨습니다.',
-      en: 'Congratulations! You have completed today’s 3-minute routine.',
-      ja: 'おめでとうございます！本日の3分ルーティンを無事完了しました。',
-      zh: '恭喜！您已顺利完成今天的3分钟日常训练。',
-      es: '¡Felicidades! Ha completado su rutina de 3 minutos de hoy.',
-      fr: 'Félicitations ! Vous avez terminé votre routine de 3 minutes d’aujourd’hui.',
+      ko: '수고하셨습니다! 오늘의 3분 눈 훈련을 모두 완료하셨습니다.',
+      en: 'Great job! You have completed today’s 3-minute vision routine.',
+      ja: 'お疲れさまでした！本日の3分目のトレーニングを完了しました。',
+      zh: '辛苦了！您已顺利完成今天的3分钟眼部训练。',
+      es: '¡Buen trabajo! Ha completado su rutina visual de 3 minutos de hoy.',
+      fr: 'Bravo ! Vous avez terminé votre routine visuelle de 3 minutes d’aujourd’hui.',
     };
     audioGuide.speak(completePhrases[language] || completePhrases.ko, undefined, undefined, language);
 
@@ -579,8 +591,8 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
             <Focus className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900 leading-tight">{t.routine.badge}</h2>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">{t.routine.badge}</h2>
+            <div className="flex items-center gap-1.5 text-xs sm:text-sm text-slate-500 mt-0.5">
               <span>
                 {currentStep === 'intro' && t.routine.stepIndicator}
                 {currentStep === 'gabor' &&
@@ -650,7 +662,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
               secondsRemaining <= 90 ? 'bg-teal-600' : isActive ? 'bg-teal-400' : 'bg-slate-200'
             }`}
           />
-          <span className="block text-[10px] text-slate-500 text-center tabular-nums">
+          <span className="block text-xs sm:text-sm font-semibold text-slate-600 text-center tabular-nums">
             {language === 'en' ? '1. Gabor 90s' : language === 'ja' ? '1. ガボール 90秒' : language === 'zh' ? '1. 伽博 90秒' : language === 'es' ? '1. Gabor 90s' : language === 'fr' ? '1. Gabor 90s' : '1. 가보르 90초'}
           </span>
         </div>
@@ -664,7 +676,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                 : 'bg-slate-200'
             }`}
           />
-          <span className="block text-[10px] text-slate-500 text-center tabular-nums">
+          <span className="block text-xs sm:text-sm font-semibold text-slate-600 text-center tabular-nums">
             {language === 'en' ? '2. Focus 30s' : language === 'ja' ? '2. 遠近 30秒' : language === 'zh' ? '2. 远近 30秒' : language === 'es' ? '2. Enfoque 30s' : language === 'fr' ? '2. Focus 30s' : '2. 원근 30초'}
           </span>
         </div>
@@ -678,7 +690,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                 : 'bg-slate-200'
             }`}
           />
-          <span className="block text-[10px] text-slate-500 text-center tabular-nums">
+          <span className="block text-xs sm:text-sm font-semibold text-slate-600 text-center tabular-nums">
             {language === 'en' ? '3. Stretch 60s' : language === 'ja' ? '3. 体操 60秒' : language === 'zh' ? '3. 拉伸 60秒' : language === 'es' ? '3. Estirar 60s' : language === 'fr' ? '3. Étirer 60s' : '3. 스트레칭 60초'}
           </span>
         </div>
@@ -687,15 +699,15 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
       {/* SCREEN 1: CLEAN INTRO */}
       {currentStep === 'intro' && (
         <div className="space-y-4 py-2">
-          <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-100 space-y-2">
-            <div className="flex items-center gap-2 text-teal-900 font-bold text-xs sm:text-sm">
-              <CheckCircle2 className="w-4 h-4 text-teal-700" />
+          <div className="p-4 sm:p-5 rounded-2xl bg-teal-50/70 border border-teal-100 space-y-2.5">
+            <div className="flex items-center gap-2 text-teal-900 font-bold text-base sm:text-lg">
+              <CheckCircle2 className="w-5 h-5 text-teal-700 shrink-0" />
               <span>{t.routine.startTitle}</span>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
               {t.routine.startDesc}
             </p>
-            <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-teal-800 tabular-nums">
+            <div className="pt-1 flex flex-wrap items-center gap-2 text-sm sm:text-base font-semibold text-teal-800 tabular-nums">
               <span>{language === 'en' ? 'Gabor 90s' : language === 'ja' ? 'ガボール 90秒' : language === 'zh' ? '伽博 90秒' : '가보르 90초'}</span>
               <span aria-hidden="true">·</span>
               <span>{language === 'en' ? 'Far-Near 30s' : language === 'ja' ? '遠近凝視 30秒' : language === 'zh' ? '远近凝视 30秒' : '원근 응시 30초'}</span>
@@ -706,9 +718,9 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
 
           <button
             onClick={handleStartRoutine}
-            className="w-full h-12 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm cursor-pointer"
+            className="w-full h-13 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-lg cursor-pointer"
           >
-            <Play className="w-4 h-4 fill-white" />
+            <Play className="w-5 h-5 fill-white" />
             <span>{t.routine.startBtn}</span>
           </button>
         </div>
@@ -718,17 +730,17 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
       {currentStep === 'gabor' && (
         <div className="space-y-3">
           {/* Status bar */}
-          <div className="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+          <div className="flex items-center justify-between gap-2 text-base bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-700">
+              <span className="font-bold text-slate-800">
                 {t.routine.currentGoal}
               </span>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               {comboCount > 1 && (
-                <span className="flex items-center gap-1 font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-lg text-xs animate-bounce">
-                  <Flame className="w-3.5 h-3.5 fill-amber-500" />
+                <span className="flex items-center gap-1 font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-lg text-sm animate-bounce">
+                  <Flame className="w-4 h-4 fill-amber-500" />
                   {language === 'en'
                     ? `${comboCount} Streak!`
                     : language === 'ja'
@@ -742,7 +754,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                     : `${comboCount}연속!`}
                 </span>
               )}
-              <span className="font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-lg">
+              <span className="font-bold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-lg text-sm sm:text-base">
                 {language === 'en'
                   ? `Sets: ${gaborMatchesCount}`
                   : language === 'ja'
@@ -765,11 +777,11 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
               if (!firstPatch) return null;
               const info = getLocalizedOrientationInfo(firstPatch.orientation, language);
               const remaining = MATCH_COUNT - selectedPatchIds.length;
-              const previewSize = 42;
+              const previewSize = 44;
               const scale = previewSize / 60;
 
               return (
-                <div className="flex items-center justify-between p-2.5 bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-xs animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between p-3 bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-xs animate-in fade-in zoom-in-95 duration-150">
                   <div className="flex items-center gap-2.5">
                     <GaborPatchCanvas
                       size={previewSize}
@@ -782,7 +794,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                       className="shrink-0"
                     />
                     <div>
-                      <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                         <span>
                           {language === 'en'
                             ? 'Target shape:'
@@ -796,11 +808,11 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                             ? 'Forme cible :'
                             : '선택한 목표 모양:'}
                         </span>
-                        <span className="text-amber-900 bg-amber-200/90 px-2 py-0.5 rounded-md font-extrabold text-xs">
+                        <span className="text-amber-900 bg-amber-200/90 px-2.5 py-0.5 rounded-md font-extrabold text-sm sm:text-base">
                           {info.label} ({info.symbol})
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-700 font-medium pt-0.5">
+                      <p className="text-sm sm:text-base text-slate-700 font-medium pt-0.5">
                         {language === 'en' ? (
                           <>Tap <strong className="text-amber-800 underline">{remaining}</strong> more identical patches!</>
                         ) : language === 'ja' ? (
@@ -820,7 +832,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedPatchIds([])}
-                    className="text-xs text-slate-500 hover:text-slate-800 underline font-medium px-2 py-1 cursor-pointer"
+                    className="text-sm text-slate-600 hover:text-slate-900 underline font-semibold px-2 py-1 cursor-pointer"
                   >
                     {language === 'en' ? 'Cancel' : language === 'ja' ? '取消' : language === 'zh' ? '取消' : language === 'es' ? 'Cancelar' : language === 'fr' ? 'Annuler' : '취소'}
                   </button>
@@ -828,7 +840,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
               );
             })()
           ) : (
-            <div className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500 text-center">
+            <div className="py-2.5 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm sm:text-base text-slate-700 text-center leading-relaxed">
               {language === 'en'
                 ? '💡 Tap any patch to see the exact target shape to match 3 identical tiles.'
                 : language === 'ja'
@@ -845,7 +857,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
 
           {/* Mismatch Alert Hint */}
           {mismatchHint && (
-            <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold rounded-xl text-center shadow-xs animate-in zoom-in-95 duration-150 flex items-center justify-center gap-1.5">
+            <div className="p-3 bg-rose-50 border border-rose-300 text-rose-800 text-base font-bold rounded-xl text-center shadow-xs animate-in zoom-in-95 duration-150 flex items-center justify-center gap-1.5">
               <span>⚠️</span>
               <span>{mismatchHint}</span>
             </div>
@@ -853,7 +865,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
 
           {/* Toast Banner for Success */}
           {successToast && (
-            <div className="p-2 bg-emerald-600 text-white text-xs font-bold rounded-xl text-center shadow-md animate-in zoom-in-95 duration-150">
+            <div className="p-3 bg-emerald-600 text-white text-base font-bold rounded-xl text-center shadow-md animate-in zoom-in-95 duration-150">
               {successToast}
             </div>
           )}
@@ -894,7 +906,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
             </div>
           </div>
 
-          <div className="text-[11px] text-slate-500 pt-1 px-1 text-center">
+          <div className="text-sm sm:text-base text-slate-700 pt-1 px-1 text-center leading-relaxed">
             {language === 'en'
               ? '💡 Every shape on the board has 3 identical copies. Match 3 identical tiles!'
               : language === 'ja'
@@ -913,7 +925,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
       {/* SCREEN 3: DYNAMIC ACCOMMODATION EXERCISE */}
       {currentStep === 'accommodation' && (
         <div className="space-y-4 text-center">
-          <div className="text-xs text-slate-600">
+          <div className="text-base sm:text-lg text-slate-700 font-medium leading-relaxed">
             {language === 'en'
               ? 'Gently follow the expanding and contracting breathing ring at the center with your gaze.'
               : language === 'ja'
@@ -943,14 +955,14 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
               style={{ transform: 'scale3d(0.30, 0.30, 1)' }}
             />
 
-            <div className="absolute bottom-3 text-xs font-mono text-teal-300">
+            <div className="absolute bottom-3 text-base font-mono font-bold text-teal-300">
               {isFarRelax
                 ? (language === 'en' ? '● Relax as if looking far away' : language === 'ja' ? '● 遠くを見るようにリラックス' : language === 'zh' ? '● 如眺望远方般放松' : language === 'es' ? '● Relájese como si mirara a lo lejos' : language === 'fr' ? '● Détendez-vous comme au loin' : '● 먼 곳을 바라보듯 이완')
                 : (language === 'en' ? '○ Focus gently on the center' : language === 'ja' ? '○ 近くに意識を集中' : language === 'zh' ? '○ 聚焦近处目标' : language === 'es' ? '○ Enfoque suavemente cerca' : language === 'fr' ? '○ Concentrez-vous doucement' : '○ 가까운 곳에 집중')}
             </div>
           </div>
 
-          <div className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div className="text-base text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-200 leading-relaxed">
             {t.routine.restDesc}
           </div>
         </div>
@@ -985,8 +997,8 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
           </div>
 
           <div>
-            <h3 className="text-lg font-bold text-slate-900">{t.routine.completeTitle}</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h3 className="text-xl font-bold text-slate-900">{t.routine.completeTitle}</h3>
+            <p className="text-base sm:text-lg text-slate-700 mt-1.5 leading-relaxed">
               {t.routine.completeDesc}
             </p>
           </div>
@@ -994,24 +1006,24 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
           {/* Score card */}
           <div className="grid grid-cols-3 gap-2 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-left">
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold">{t.stages.pairsFound}</span>
-              <p className="text-base font-extrabold text-slate-900">{gaborMatchesCount}</p>
+              <span className="text-sm text-slate-500 font-semibold">{t.stages.pairsFound}</span>
+              <p className="text-xl font-extrabold text-slate-900">{gaborMatchesCount}</p>
             </div>
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold">{t.stats.streakTitle}</span>
-              <p className="text-base font-extrabold text-amber-600">{comboCount}</p>
+              <span className="text-sm text-slate-500 font-semibold">{t.stats.streakTitle}</span>
+              <p className="text-xl font-extrabold text-amber-600">{comboCount}</p>
             </div>
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold">{t.routine.accuracyLabel}</span>
-              <p className="text-base font-extrabold text-teal-700">
+              <span className="text-sm text-slate-500 font-semibold">{t.routine.accuracyLabel}</span>
+              <p className="text-xl font-extrabold text-teal-700">
                 98%
               </p>
             </div>
           </div>
 
           {/* Post-fatigue check */}
-          <div className="space-y-1.5 p-3.5 bg-teal-50/50 border border-teal-100 rounded-2xl text-left">
-            <div className="flex justify-between text-xs">
+          <div className="space-y-2 p-4 bg-teal-50/50 border border-teal-100 rounded-2xl text-left">
+            <div className="flex justify-between text-base">
               <span className="font-semibold text-slate-700">{t.routine.fatigueQuestion}</span>
               <span className="font-bold text-teal-800">{fatigueAfter} / 10</span>
             </div>
@@ -1025,12 +1037,40 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
             />
           </div>
 
-          <button
-            onClick={handleReset}
-            className="w-full h-12 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl transition-colors text-sm cursor-pointer"
-          >
-            {t.routine.retryBtn}
-          </button>
+          <div className="space-y-2.5">
+            {onOpenEyeRest && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioGuide.unlockAudio();
+                  onOpenEyeRest();
+                }}
+                className="w-full h-13 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-2xl transition-colors text-base flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Moon className="w-5 h-5" />
+                <span>
+                  {language === 'en'
+                    ? 'Closed-Eye Music Rest (1 min)'
+                    : language === 'ja'
+                    ? '目を閉じて音楽リラックス (1分)'
+                    : language === 'zh'
+                    ? '闭目音乐休息 (1分钟)'
+                    : language === 'es'
+                    ? 'Descanso ocular con música (1 min)'
+                    : language === 'fr'
+                    ? 'Pause musicale yeux fermés (1 min)'
+                    : '눈 감고 감미로운 음악 휴식 (1분)'}
+                </span>
+              </button>
+            )}
+
+            <button
+              onClick={handleReset}
+              className="w-full h-13 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl transition-colors text-base cursor-pointer"
+            >
+              {t.routine.retryBtn}
+            </button>
+          </div>
         </div>
       )}
     </div>

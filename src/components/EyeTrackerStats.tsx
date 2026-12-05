@@ -158,18 +158,18 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-teal-800">{t.stats.badge}</span>
-            <span className="text-[11px] text-slate-400">·</span>
-            <span className="text-[11px] text-slate-500">{t.stats.subBadge}</span>
+            <span className="text-sm font-bold text-teal-800">{t.stats.badge}</span>
+            <span className="text-xs sm:text-sm text-slate-400">·</span>
+            <span className="text-xs sm:text-sm text-slate-500">{t.stats.subBadge}</span>
           </div>
-          <h2 className="text-sm font-bold text-slate-900">{t.stats.title}</h2>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900">{t.stats.title}</h2>
         </div>
 
         <button
           onClick={handleExportData}
-          className="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+          className="text-sm text-slate-700 hover:text-slate-900 font-semibold flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
         >
-          <Download className="w-3.5 h-3.5" />
+          <Download className="w-4 h-4" />
           <span>{t.stats.backupBtn}</span>
         </button>
       </div>
@@ -178,10 +178,10 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
       <div className="grid grid-cols-3 gap-2.5">
         {/* Streak */}
         <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3 text-center">
-          <div className="w-7 h-7 mx-auto mb-1 rounded-full bg-amber-100 flex items-center justify-center text-amber-700">
+          <div className="w-8 h-8 mx-auto mb-1 rounded-full bg-amber-100 flex items-center justify-center text-amber-700">
             <Flame className="w-4 h-4 fill-current" />
           </div>
-          <span className="text-[11px] font-medium text-amber-900">{t.stats.streakTitle}</span>
+          <span className="text-sm font-semibold text-amber-900">{t.stats.streakTitle}</span>
           <p className="text-xl font-extrabold text-amber-900 font-mono tracking-tight">
             {streak}{t.stats.streakDaysUnit}
           </p>
@@ -189,10 +189,10 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
 
         {/* Total Time */}
         <div className="bg-teal-50/70 border border-teal-200/80 rounded-2xl p-3 text-center">
-          <div className="w-7 h-7 mx-auto mb-1 rounded-full bg-teal-100 flex items-center justify-center text-teal-700">
+          <div className="w-8 h-8 mx-auto mb-1 rounded-full bg-teal-100 flex items-center justify-center text-teal-700">
             <Clock className="w-4 h-4" />
           </div>
-          <span className="text-[11px] font-medium text-teal-900">{t.stats.accumulatedTime}</span>
+          <span className="text-sm font-semibold text-teal-900">{t.stats.accumulatedTime}</span>
           <p className="text-xl font-extrabold text-teal-900 font-mono tracking-tight">
             {totalMinutes}{t.stats.minutesUnit}
           </p>
@@ -200,10 +200,10 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
 
         {/* Fatigue Reduction */}
         <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 text-center">
-          <div className="w-7 h-7 mx-auto mb-1 rounded-full bg-slate-100 flex items-center justify-center text-slate-700">
+          <div className="w-8 h-8 mx-auto mb-1 rounded-full bg-slate-100 flex items-center justify-center text-slate-700">
             <Smile className="w-4 h-4" />
           </div>
-          <span className="text-[11px] font-medium text-slate-700">{t.stats.fatigueReduction}</span>
+          <span className="text-sm font-semibold text-slate-700">{t.stats.fatigueReduction}</span>
           <p className="text-xl font-extrabold text-slate-900 font-mono tracking-tight">
             -{avgFatigueReduction}
           </p>
@@ -211,10 +211,10 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
       </div>
 
       {/* 7-Day Habit Streak Calendar Tracker */}
-      <div className="bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3.5 space-y-2">
-        <div className="flex items-center justify-between text-xs">
+      <div className="bg-slate-50/80 border border-slate-200/60 rounded-2xl p-4 space-y-2.5">
+        <div className="flex items-center justify-between text-base">
           <span className="font-bold text-slate-800">{t.stats.recent7Days}</span>
-          <span className="text-slate-500 text-[11px]">{t.stats.recent7DaysSub}</span>
+          <span className="text-slate-500 text-sm">{t.stats.recent7DaysSub}</span>
         </div>
 
         <div className="grid grid-cols-7 gap-1.5 text-center">
@@ -227,9 +227,9 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
                   : 'bg-white text-slate-500 border-slate-200'
               }`}
             >
-              <span className="text-[10px] font-semibold">{day.dayLabel}</span>
+              <span className="text-sm font-semibold">{day.dayLabel}</span>
               <div
-                className={`w-3.5 h-3.5 rounded-full flex items-center justify-center ${
+                className={`w-4 h-4 rounded-full flex items-center justify-center ${
                   day.hasTrained ? 'text-amber-300' : 'text-slate-300'
                 }`}
               >
@@ -243,7 +243,7 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
       {/* Visual Acuity Trend Chart (SVG Line Chart) */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+          <h3 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
             <TrendingUp className="w-4 h-4 text-teal-700" />
             <span>
               {language === 'en'
@@ -259,7 +259,7 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
                 : '시력 측정 개선 추이 (양안 기준)'}
             </span>
           </h3>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-sm text-slate-500">
             {language === 'en'
               ? `Recent ${visionTests.length} tests`
               : language === 'ja'
@@ -285,7 +285,7 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
                       key={test.id || idx}
                       className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end"
                     >
-                      <span className="text-[10px] font-mono font-bold text-teal-800">
+                      <span className="text-sm font-mono font-bold text-teal-800">
                         {test.bothEyes.toFixed(1)}
                       </span>
                       <div
@@ -293,14 +293,14 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
                         style={{ height: `${Math.max(15, heightPercent)}%` }}
                         title={`${test.date}: ${test.bothEyes}`}
                       />
-                      <span className="text-[9px] text-slate-400 font-mono">
+                      <span className="text-xs text-slate-500 font-mono">
                         {test.date.slice(5)}
                       </span>
                     </div>
                   );
                 })}
               </div>
-              <div className="text-[11px] text-center text-slate-500 border-t border-slate-200/60 pt-2">
+              <div className="text-sm sm:text-base text-center text-slate-700 border-t border-slate-200/60 pt-2.5 leading-relaxed">
                 {language === 'en'
                   ? 'Consistent Gabor training 3+ times a week enhances visual cortex processing efficiency.'
                   : language === 'ja'
@@ -315,7 +315,7 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
               </div>
             </div>
           ) : (
-            <div className="py-6 text-center text-xs text-slate-400">
+            <div className="py-6 text-center text-base text-slate-500">
               {t.stats.emptyHistory}
             </div>
           )}
@@ -325,10 +325,10 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
       {/* Recent Training Session History */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-slate-900">{t.stats.historyTitle}</h3>
+          <h3 className="text-base font-bold text-slate-900">{t.stats.historyTitle}</h3>
           <button
             onClick={() => setShowAllLogs(!showAllLogs)}
-            className="text-[11px] text-teal-700 hover:text-teal-800 font-semibold cursor-pointer"
+            className="text-sm sm:text-base text-teal-700 hover:text-teal-800 font-semibold cursor-pointer"
           >
             {showAllLogs
               ? (language === 'en' ? 'Show Less' : language === 'ja' ? '折りたたむ' : language === 'zh' ? '简略显示' : language === 'es' ? 'Ver menos' : language === 'fr' ? 'Réduire' : '간략히 보기')
@@ -340,13 +340,13 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
           {sessions.slice(0, showAllLogs ? 15 : 4).map((s) => (
             <div
               key={s.id}
-              className="flex items-center justify-between p-2.5 bg-slate-50/70 border border-slate-200/60 rounded-xl text-xs"
+              className="flex items-center justify-between p-3.5 bg-slate-50/70 border border-slate-200/60 rounded-xl text-base"
             >
               <div>
                 <span className="font-semibold text-slate-800">
                   {getSessionTypeName(s)}
                 </span>
-                <div className="text-[11px] text-slate-400">
+                <div className="text-sm text-slate-500">
                   <span>{s.date}</span>
                   <span className="mx-1">·</span>
                   <span>{Math.round(s.durationSeconds / 60)} {t.stats.minutesUnit}</span>
@@ -360,7 +360,7 @@ export const EyeTrackerStats: React.FC<EyeTrackerProps> = ({
                     : (language === 'en' ? 'Done' : language === 'ja' ? '完了' : language === 'zh' ? '已完成' : language === 'es' ? 'Completado' : language === 'fr' ? 'Terminé' : '완료')}
                 </span>
                 {s.fatigueBefore !== undefined && s.fatigueAfter !== undefined && (
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-sm text-slate-500">
                     {language === 'en' ? 'Fatigue' : language === 'ja' ? '疲労度' : language === 'zh' ? '疲劳度' : language === 'es' ? 'Fatiga' : language === 'fr' ? 'Fatigue' : '피로도'} {s.fatigueBefore} → {s.fatigueAfter}
                   </div>
                 )}

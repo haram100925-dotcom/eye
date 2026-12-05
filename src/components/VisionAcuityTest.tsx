@@ -163,15 +163,15 @@ export const VisionAcuityTest: React.FC<VisionTestProps> = ({ onTestComplete, la
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold text-teal-800">{t.visionTest.badge}</span>
-            <span className="text-[11px] text-slate-400">·</span>
-            <span className="text-[11px] text-slate-500">{t.appName}</span>
+            <span className="text-sm font-bold text-teal-800">{t.visionTest.badge}</span>
+            <span className="text-xs sm:text-sm text-slate-400">·</span>
+            <span className="text-xs sm:text-sm text-slate-500">{t.appName}</span>
           </div>
-          <h2 className="text-sm font-bold text-slate-900">{t.visionTest.title}</h2>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900">{t.visionTest.title}</h2>
         </div>
 
         {stage === 'testing' && (
-          <span className="text-xs font-mono font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-xl">
+          <span className="text-sm font-mono font-bold text-teal-800 bg-teal-50 px-3 py-1 rounded-xl">
             {t.visionTest.estimatedAcuity} {currentAcuity.toFixed(1)}
           </span>
         )}
@@ -184,18 +184,18 @@ export const VisionAcuityTest: React.FC<VisionTestProps> = ({ onTestComplete, la
             <Target className="w-8 h-8 text-teal-700" />
           </div>
 
-          <div className="space-y-1">
-            <h3 className="text-base font-bold text-slate-900">
+          <div className="space-y-2">
+            <h3 className="text-lg sm:text-xl font-bold text-slate-900">
               {t.visionTest.title}
             </h3>
-            <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+            <p className="text-base sm:text-lg text-slate-700 max-w-md mx-auto leading-relaxed">
               {t.visionTest.desc}
             </p>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 text-left space-y-2 text-xs text-slate-700">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-left space-y-2 text-base text-slate-700 leading-relaxed">
             <div className="flex items-start gap-2">
-              <Info className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+              <Info className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
               <span>{t.visionTest.step1Title} ➡️ {t.visionTest.step2Title} ➡️ {t.visionTest.step3Title}</span>
             </div>
           </div>
@@ -216,9 +216,9 @@ export const VisionAcuityTest: React.FC<VisionTestProps> = ({ onTestComplete, la
                 setShowAd(true);
               }
             }}
-            className="w-full h-12 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-70 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+            className="w-full h-13 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-70 text-white font-bold text-lg flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
           >
-            <Play className="w-4 h-4" />
+            <Play className="w-5 h-5" />
             <span>{t.visionTest.startTestBtn}</span>
           </button>
 
@@ -236,8 +236,8 @@ export const VisionAcuityTest: React.FC<VisionTestProps> = ({ onTestComplete, la
       {/* TESTING SCREEN */}
       {stage === 'testing' && (
         <div className="space-y-4">
-          <div className="bg-slate-100/80 border border-slate-200 rounded-xl py-2 px-3 text-center text-xs text-slate-700 flex items-center justify-center gap-1.5 font-medium">
-            <Target className="w-3.5 h-3.5 text-teal-700" />
+          <div className="bg-slate-100/80 border border-slate-200 rounded-xl py-2.5 px-3.5 text-center text-base text-slate-800 flex items-center justify-center gap-1.5 font-bold">
+            <Target className="w-4 h-4 text-teal-700 shrink-0" />
             <span>
               {currentEye === 'left' && t.visionTest.step1Title}
               {currentEye === 'right' && t.visionTest.step2Title}
@@ -280,7 +280,7 @@ export const VisionAcuityTest: React.FC<VisionTestProps> = ({ onTestComplete, la
 
           {/* 4-way Directional Controls */}
           <div className="space-y-2">
-            <p className="text-center text-xs font-medium text-slate-600">
+            <p className="text-center text-base font-semibold text-slate-700">
               {t.visionTest.whichWayOpening}
             </p>
             <div className="grid grid-cols-3 gap-2 max-w-xs mx-auto">
@@ -333,29 +333,29 @@ export const VisionAcuityTest: React.FC<VisionTestProps> = ({ onTestComplete, la
             <CheckCircle2 className="w-8 h-8" />
           </div>
 
-          <div className="space-y-1">
-            <h3 className="text-lg font-extrabold text-slate-900">{t.visionTest.resultTitle}</h3>
-            <p className="text-xs text-slate-500">
+          <div className="space-y-1.5">
+            <h3 className="text-xl font-extrabold text-slate-900">{t.visionTest.resultTitle}</h3>
+            <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
               {t.visionTest.resultDesc}
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-2 bg-slate-50 border border-slate-200/80 p-4 rounded-2xl">
             <div className="text-center">
-              <span className="text-[11px] text-slate-400">{t.visionTest.leftEye}</span>
-              <p className="text-xl font-black text-slate-900 font-mono">
+              <span className="text-sm text-slate-500">{t.visionTest.leftEye}</span>
+              <p className="text-2xl font-black text-slate-900 font-mono">
                 {leftScore.toFixed(1)}
               </p>
             </div>
             <div className="text-center border-x border-slate-200">
-              <span className="text-[11px] text-slate-400">{t.visionTest.rightEye}</span>
-              <p className="text-xl font-black text-slate-900 font-mono">
+              <span className="text-sm text-slate-500">{t.visionTest.rightEye}</span>
+              <p className="text-2xl font-black text-slate-900 font-mono">
                 {rightScore.toFixed(1)}
               </p>
             </div>
             <div className="text-center">
-              <span className="text-[11px] text-teal-700 font-semibold">{t.visionTest.bothEyes}</span>
-              <p className="text-xl font-black text-teal-700 font-mono">
+              <span className="text-sm text-teal-700 font-semibold">{t.visionTest.bothEyes}</span>
+              <p className="text-2xl font-black text-teal-700 font-mono">
                 {bothScore.toFixed(1)}
               </p>
             </div>
@@ -363,7 +363,7 @@ export const VisionAcuityTest: React.FC<VisionTestProps> = ({ onTestComplete, la
 
           <button
             onClick={() => setStage('intro')}
-            className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="w-full h-12 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-base flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span>{t.visionTest.retestBtn}</span>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Play,
@@ -17,11 +17,54 @@ import { GuidedEyeStretchStage, STRETCH_EXERCISES } from './GuidedEyeStretchStag
 
 interface EyeStretchingStudioProps {
   voiceEnabled: boolean;
-  onSessionComplete?: (session: TrainingSessionRecord) => void;
+  onSessionComplete?: (session: TrainingSessionRecord, shouldShowAd: boolean) => void;
   language?: AppLanguage;
 }
 
 type StretchMode = 'course' | 'single';
+
+const STRETCH_COMPLETED_IDS_KEY = 'cronya_stretch_completed_ids';
+let memoryCompletedStretchIds = new Set<string>();
+
+function loadCompletedStretchIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(STRETCH_COMPLETED_IDS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const set = new Set<string>(parsed.filter((v): v is string => typeof v === 'string'));
+        memoryCompletedStretchIds = set;
+        return new Set(set);
+      }
+    }
+  } catch {
+    // Fallback to in-memory set
+  }
+  return new Set(memoryCompletedStretchIds);
+}
+
+function saveCompletedStretchIds(ids: Set<string>): void {
+  memoryCompletedStretchIds = new Set(ids);
+  try {
+    localStorage.setItem(STRETCH_COMPLETED_IDS_KEY, JSON.stringify(Array.from(ids)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function markStretchCompletedAndCheckAd(completedInSession: string[]): boolean {
+  const merged = loadCompletedStretchIds();
+  completedInSession.forEach((id) => merged.add(id));
+
+  const allFiveDone = STRETCH_EXERCISES.every((ex) => merged.has(ex.id));
+  if (allFiveDone) {
+    saveCompletedStretchIds(new Set());
+    return true;
+  }
+
+  saveCompletedStretchIds(merged);
+  return false;
+}
 
 export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
   onSessionComplete,
@@ -38,6 +81,9 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
 
   const [courseSecondsLeft, setCourseSecondsLeft] = useState<number>(totalCourseSeconds);
   const [singleSecondsLeft, setSingleSecondsLeft] = useState<number>(singleDuration);
+
+  const courseNaturalIdsRef = useRef<Set<string>>(new Set());
+  const prevCourseSecsRef = useRef<number>(totalCourseSeconds);
 
   // Derive active exercise index & countdown inside the 60s full course
   const getCourseProgress = useCallback(
@@ -60,7 +106,7 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
   );
 
   const handleFinishSession = useCallback(
-    (durationSpent: number) => {
+    (durationSpent: number, completedIds: string[]) => {
       setIsActive(false);
       setPhaseState('completed');
 
@@ -92,41 +138,79 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
         accuracy: 100,
       });
 
+      const shouldShowAd = markStretchCompletedAndCheckAd(completedIds);
+
       if (onSessionComplete) {
-        onSessionComplete(record);
+        onSessionComplete(record, shouldShowAd);
       }
     },
     [language, mode, onSessionComplete]
   );
 
+  // Pure countdown timer
   useEffect(() => {
     if (!isActive || phaseState !== 'running') return;
 
     const timer = setInterval(() => {
       if (mode === 'course') {
-        setCourseSecondsLeft((prev) => {
-          if (prev <= 1) {
-            handleFinishSession(totalCourseSeconds);
-            return 0;
-          }
-          return prev - 1;
-        });
+        setCourseSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
       } else {
-        setSingleSecondsLeft((prev) => {
-          if (prev <= 1) {
-            handleFinishSession(singleDuration);
-            return 0;
-          }
-          return prev - 1;
-        });
+        setSingleSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
       }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isActive, phaseState, mode, handleFinishSession, totalCourseSeconds, singleDuration]);
+  }, [isActive, phaseState, mode]);
+
+  // Track naturally finished movements and session completion outside setState updaters
+  useEffect(() => {
+    if (!isActive || phaseState !== 'running') return;
+
+    if (mode === 'course') {
+      const prevSecs = prevCourseSecsRef.current;
+      prevCourseSecsRef.current = courseSecondsLeft;
+
+      // Only credit a movement if the timer ticked down 1s naturally at its boundary
+      if (prevSecs - courseSecondsLeft === 1) {
+        const prevProg = getCourseProgress(prevSecs);
+        if (prevProg.exSecsLeft === 1) {
+          const finishedEx = STRETCH_EXERCISES[prevProg.idx];
+          if (finishedEx) {
+            courseNaturalIdsRef.current.add(finishedEx.id);
+          }
+        }
+      }
+
+      if (courseSecondsLeft === 0) {
+        const lastEx = STRETCH_EXERCISES[STRETCH_EXERCISES.length - 1];
+        if (lastEx && prevSecs === 1) {
+          courseNaturalIdsRef.current.add(lastEx.id);
+        }
+        const completedList = Array.from(courseNaturalIdsRef.current);
+        courseNaturalIdsRef.current.clear();
+        handleFinishSession(totalCourseSeconds, completedList);
+      }
+    } else if (singleSecondsLeft === 0) {
+      const completedEx = STRETCH_EXERCISES[selectedSingleIdx];
+      handleFinishSession(singleDuration, completedEx ? [completedEx.id] : []);
+    }
+  }, [
+    isActive,
+    phaseState,
+    mode,
+    courseSecondsLeft,
+    singleSecondsLeft,
+    selectedSingleIdx,
+    singleDuration,
+    totalCourseSeconds,
+    getCourseProgress,
+    handleFinishSession,
+  ]);
 
   const handleStart = () => {
     if (mode === 'course') {
+      courseNaturalIdsRef.current.clear();
+      prevCourseSecsRef.current = totalCourseSeconds;
       setCourseSecondsLeft(totalCourseSeconds);
     } else {
       setSingleSecondsLeft(singleDuration);
@@ -146,6 +230,8 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
 
   const handleSwitchMode = (nextMode: StretchMode) => {
     audioGuide.stopSpeaking();
+    courseNaturalIdsRef.current.clear();
+    prevCourseSecsRef.current = totalCourseSeconds;
     setMode(nextMode);
     setIsActive(false);
     setPhaseState('ready');
@@ -157,18 +243,23 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
     if (mode !== 'course') return;
     const { idx } = getCourseProgress(courseSecondsLeft);
     if (idx >= STRETCH_EXERCISES.length - 1) {
-      handleFinishSession(totalCourseSeconds - courseSecondsLeft);
+      const completedList = Array.from(courseNaturalIdsRef.current);
+      courseNaturalIdsRef.current.clear();
+      handleFinishSession(Math.max(1, totalCourseSeconds - courseSecondsLeft), completedList);
       return;
     }
     let remainingAfterNext = 0;
     for (let i = idx + 1; i < STRETCH_EXERCISES.length; i++) {
       remainingAfterNext += STRETCH_EXERCISES[i].durationSec;
     }
+    prevCourseSecsRef.current = remainingAfterNext;
     setCourseSecondsLeft(remainingAfterNext);
   };
 
   const handleReset = () => {
     audioGuide.stopSpeaking();
+    courseNaturalIdsRef.current.clear();
+    prevCourseSecsRef.current = totalCourseSeconds;
     setIsActive(false);
     setPhaseState('ready');
     setCourseSecondsLeft(totalCourseSeconds);
@@ -196,12 +287,12 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
             <Eye className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+            <div className="flex items-center gap-1.5 text-xs sm:text-sm text-slate-500">
               <span className="font-bold text-teal-700">{t.stretching.badge}</span>
               <span aria-hidden="true">·</span>
               <span className="truncate">{t.stretching.subBadge}</span>
             </div>
-            <h2 className="text-sm font-bold text-slate-900 truncate">{t.stretching.title}</h2>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">{t.stretching.title}</h2>
           </div>
         </div>
 
@@ -215,7 +306,7 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
         <button
           type="button"
           onClick={() => handleSwitchMode('course')}
-          className={`flex-1 min-h-[40px] px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          className={`flex-1 min-h-[44px] px-3 py-2 text-base font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
             mode === 'course'
               ? 'bg-white text-slate-900 shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
@@ -226,7 +317,7 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
         <button
           type="button"
           onClick={() => handleSwitchMode('single')}
-          className={`flex-1 min-h-[40px] px-3 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+          className={`flex-1 min-h-[44px] px-3 py-2 text-base font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
             mode === 'single'
               ? 'bg-white text-slate-900 shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
@@ -248,16 +339,16 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
                 key={ex.id}
                 type="button"
                 onClick={() => handleSelectSingleExercise(idx)}
-                className={`min-h-[48px] px-2.5 py-2 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                className={`min-h-[56px] px-3 py-2.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
                   isChosen || isSelectedReady
                     ? 'bg-teal-50 border-teal-500 text-teal-900 shadow-xs'
                     : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:border-teal-300'
                 }`}
               >
-                <span className="text-xs font-bold block truncate">
+                <span className="text-sm sm:text-base font-bold block truncate">
                   {ex.shortLabel[language] || ex.shortLabel.ko}
                 </span>
-                <span className="text-[10px] text-slate-500 font-mono tabular-nums">
+                <span className="text-xs sm:text-sm text-slate-500 font-mono tabular-nums">
                   {ex.durationSec}s
                 </span>
               </button>
@@ -269,9 +360,9 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
       {/* Ready Screen */}
       {phaseState === 'ready' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-100 space-y-1.5">
-            <div className="flex items-center gap-2 text-teal-900 font-bold text-xs sm:text-sm">
-              <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" />
+          <div className="p-4 sm:p-5 rounded-2xl bg-teal-50/70 border border-teal-100 space-y-2">
+            <div className="flex items-center gap-2 text-teal-900 font-bold text-base sm:text-lg">
+              <CheckCircle2 className="w-5 h-5 text-teal-700 shrink-0" />
               <span>
                 {mode === 'course'
                   ? t.stretching.courseIntroTitle
@@ -279,7 +370,7 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
                     STRETCH_EXERCISES[selectedSingleIdx].title.ko}
               </span>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
               {mode === 'course'
                 ? t.stretching.desc
                 : STRETCH_EXERCISES[selectedSingleIdx].instruction[language] ||
@@ -290,9 +381,9 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
           <button
             type="button"
             onClick={handleStart}
-            className="w-full h-12 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-sm cursor-pointer"
+            className="w-full h-13 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 text-lg cursor-pointer"
           >
-            <Play className="w-4 h-4 fill-white" />
+            <Play className="w-5 h-5 fill-white" />
             <span>{t.stretching.startBtn}</span>
           </button>
         </div>
@@ -314,7 +405,7 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
             <button
               type="button"
               onClick={() => setIsActive((prev) => !prev)}
-              className="flex-1 min-h-[48px] px-4 py-2 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="flex-1 min-h-[48px] px-4 py-2 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               {isActive ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-white" />}
               <span>{isActive ? t.stretching.pauseBtn : t.stretching.resumeBtn}</span>
@@ -324,7 +415,7 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
               <button
                 type="button"
                 onClick={handleSkipNextInCourse}
-                className="min-h-[48px] px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[48px] px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <SkipForward className="w-4 h-4" />
                 <span>{t.stretching.nextMoveBtn}</span>
@@ -350,16 +441,16 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
           <div className="w-16 h-16 rounded-3xl bg-teal-50 text-teal-700 flex items-center justify-center mx-auto">
             <Award className="w-8 h-8" />
           </div>
-          <div className="space-y-1">
-            <h3 className="text-lg font-bold text-slate-900">{t.stretching.completeTitle}</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+          <div className="space-y-1.5">
+            <h3 className="text-xl font-bold text-slate-900">{t.stretching.completeTitle}</h3>
+            <p className="text-base sm:text-lg text-slate-700 max-w-md mx-auto leading-relaxed">
               {t.stretching.completeDesc}
             </p>
           </div>
           <button
             type="button"
             onClick={handleStart}
-            className="w-full h-12 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl transition-colors text-sm cursor-pointer flex items-center justify-center gap-2"
+            className="w-full h-13 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl transition-colors text-base cursor-pointer flex items-center justify-center gap-2"
           >
             <RotateCcw className="w-4 h-4" />
             <span>{t.stretching.retryBtn}</span>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Focus, MoveHorizontal, MoveVertical, Infinity as InfinityIcon, RotateCw, Sparkles } from 'lucide-react';
 import { AppLanguage } from '../types';
 import { audioGuide } from '../utils/audioGuide';
@@ -267,14 +267,44 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
   const safeIndex = ((exerciseIndex % activeExercises.length) + activeExercises.length) % activeExercises.length;
   const currentExercise = activeExercises[safeIndex];
   const halfDuration = Math.floor(currentExercise.durationSec / 2);
-  const [phase, setPhase] = useState<number>(0);
+  const [isFarRelax, setIsFarRelax] = useState<boolean>(false);
   const lastAnnouncedRef = useRef<string | null>(null);
   const animRef = useRef<number | null>(null);
+  const arenaRef = useRef<HTMLDivElement | null>(null);
+  const arenaScaleRef = useRef<number>(1);
+  const gazeDotRef = useRef<HTMLDivElement | null>(null);
+  const accOuterRef = useRef<HTMLDivElement | null>(null);
+  const accInnerRef = useRef<HTMLDivElement | null>(null);
+  const exerciseSecondsLeftRef = useRef<number>(exerciseSecondsLeft);
+  const phaseRef = useRef<number>(0);
 
-  const prefersReducedMotion = useMemo(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }, []);
+  useEffect(() => {
+    exerciseSecondsLeftRef.current = exerciseSecondsLeft;
+  }, [exerciseSecondsLeft]);
+
+  // Dynamically measure arena box so Galaxy Fold cover & unfolded screens match the SVG track bounds
+  useEffect(() => {
+    const updateScale = () => {
+      const el = arenaRef.current;
+      if (!el) return;
+      const w = el.clientWidth || 320;
+      const h = el.clientHeight || (compact ? 224 : 256);
+      // SVG viewBox is 320x220 with xMidYMid meet
+      arenaScaleRef.current = Math.min(w / 320, h / 220);
+    };
+
+    updateScale();
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && arenaRef.current) {
+      observer = new ResizeObserver(updateScale);
+      observer.observe(arenaRef.current);
+    }
+    window.addEventListener('resize', updateScale);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateScale);
+    };
+  }, [compact]);
 
   // Announce movement transition via audioGuide when active
   useEffect(() => {
@@ -297,59 +327,94 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
     }
   }, [isActive]);
 
-  // Smooth 60fps compositor loop for target trajectory & accommodation breathing cadence
+  // Smooth GPU-only compositor loop (intentionally runs even if OS "Reduce animations" is enabled,
+  // since visual tracking motion IS the therapeutic exercise; zero React re-renders per frame)
   useEffect(() => {
-    if (!isActive || prefersReducedMotion) return;
+    if (!isActive) {
+      if (gazeDotRef.current) {
+        gazeDotRef.current.style.transform = 'translate3d(0px, 0px, 0)';
+      }
+      return;
+    }
+
+    phaseRef.current = 0;
     let lastTime = performance.now();
+    let lastFarRelax = false;
+
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
-      setPhase((prev) => prev + dt * 1.45);
+      phaseRef.current += dt * 1.45;
+      const phase = phaseRef.current;
+      const scale = arenaScaleRef.current || 1;
+
+      if (currentExercise.id === 'accommodation') {
+        const focusProgress = (Math.sin(phase * 1.45) + 1) * 50;
+        const outerScale = 0.34 + (focusProgress / 100) * 0.66;
+        const innerScale = 0.3 + (focusProgress / 100) * 0.7;
+        if (accOuterRef.current) {
+          accOuterRef.current.style.transform = `scale3d(${outerScale.toFixed(4)}, ${outerScale.toFixed(4)}, 1)`;
+        }
+        if (accInnerRef.current) {
+          accInnerRef.current.style.transform = `scale3d(${innerScale.toFixed(4)}, ${innerScale.toFixed(4)}, 1)`;
+        }
+        const farNow = focusProgress > 50;
+        if (farNow !== lastFarRelax) {
+          lastFarRelax = farNow;
+          setIsFarRelax(farNow);
+        }
+      } else if (gazeDotRef.current) {
+        let nx = 0;
+        let ny = 0;
+        let maxOffsetX = 122 * scale;
+        let maxOffsetY = 82 * scale;
+
+        switch (currentExercise.id) {
+          case 'horizontal':
+            nx = Math.sin(phase * 1.55);
+            ny = 0;
+            maxOffsetX = 124 * scale;
+            break;
+          case 'vertical':
+            nx = 0;
+            ny = Math.sin(phase * 1.55);
+            maxOffsetY = 82 * scale;
+            break;
+          case 'infinity': {
+            const t = phase * 1.35;
+            nx = Math.sin(t);
+            ny = Math.sin(2 * t) * 0.68;
+            maxOffsetX = 120 * scale;
+            maxOffsetY = 76 * scale;
+            break;
+          }
+          case 'circle': {
+            const dir = exerciseSecondsLeftRef.current > halfDuration ? 1 : -1;
+            const t = phase * 1.45 * dir;
+            nx = Math.cos(t);
+            ny = Math.sin(t);
+            maxOffsetX = 114 * scale;
+            maxOffsetY = 80 * scale;
+            break;
+          }
+        }
+
+        const tx = nx * maxOffsetX;
+        const ty = ny * maxOffsetY;
+        gazeDotRef.current.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+      }
+
       animRef.current = requestAnimationFrame(tick);
     };
+
     animRef.current = requestAnimationFrame(tick);
     return () => {
-      if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+      if (animRef.current !== null) {
+        cancelAnimationFrame(animRef.current);
+        animRef.current = null;
+      }
     };
-  }, [isActive, prefersReducedMotion]);
-
-  // Calculate normalized (-1 to 1) target offset or accommodation focus progress (0..100)
-  const targetPos = useMemo(() => {
-    if (prefersReducedMotion || !isActive) {
-      return { x: 0, y: 0, focusProgress: 50 };
-    }
-
-    switch (currentExercise.id) {
-      case 'horizontal': {
-        const x = Math.sin(phase * 1.55);
-        return { x, y: 0, focusProgress: 50 };
-      }
-      case 'vertical': {
-        const y = Math.sin(phase * 1.55);
-        return { x: 0, y, focusProgress: 50 };
-      }
-      case 'infinity': {
-        // Lemniscate / figure-eight curve across full field
-        const t = phase * 1.35;
-        const x = Math.sin(t);
-        const y = Math.sin(2 * t) * 0.72;
-        return { x, y, focusProgress: 50 };
-      }
-      case 'circle': {
-        // Reverse direction halfway through the exercise window
-        const dir = exerciseSecondsLeft > halfDuration ? 1 : -1;
-        const t = phase * 1.45 * dir;
-        return { x: Math.cos(t), y: Math.sin(t), focusProgress: 50 };
-      }
-      case 'accommodation': {
-        // Smooth oscillation matching 3-min routine's far-near breathing ring (0..100)
-        const focusProgress = (Math.sin(phase * 1.45) + 1) * 50;
-        return { x: 0, y: 0, focusProgress };
-      }
-      default:
-        return { x: 0, y: 0, focusProgress: 50 };
-    }
-  }, [currentExercise.id, phase, exerciseSecondsLeft, halfDuration, isActive, prefersReducedMotion]);
+  }, [isActive, currentExercise.id, halfDuration]);
 
   const ExerciseIcon =
     currentExercise.id === 'horizontal'
@@ -361,12 +426,6 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
       : currentExercise.id === 'circle'
       ? RotateCw
       : Focus;
-
-  // Convert normalized (-1..1) to pixel offsets inside track box
-  const maxOffsetX = compact ? 102 : 124;
-  const maxOffsetY = compact ? 74 : 90;
-  const translateX = targetPos.x * maxOffsetX;
-  const translateY = targetPos.y * maxOffsetY;
 
   const farRelaxLabel =
     language === 'en'
@@ -403,10 +462,10 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
             <ExerciseIcon className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-bold text-slate-900 truncate">
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">
               {currentExercise.title[language] || currentExercise.title.ko}
             </h3>
-            <p className="text-[11px] text-slate-500 truncate">
+            <p className="text-sm text-slate-500 truncate">
               {currentExercise.muscleFocus[language] || currentExercise.muscleFocus.ko}
             </p>
           </div>
@@ -421,6 +480,7 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
 
       {/* Main Gaze Tracking Arena (Dark Obsidian Anti-Glare Canvas) */}
       <div
+        ref={arenaRef}
         className={`relative rounded-3xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center ${
           compact ? 'h-56 sm:h-64' : 'h-64 sm:h-76'
         }`}
@@ -502,33 +562,32 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
         {/* Center anchor crosshair (very subtle) */}
         <div className="w-2 h-2 rounded-full bg-slate-700/80 pointer-events-none" />
 
-        {/* Gaze Target or Expanding/Contracting Accommodation Ring (GPU scale3d only) */}
+        {/* Gaze Target or Expanding/Contracting Accommodation Ring (GPU transform refs only) */}
         {currentExercise.id === 'accommodation' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center pb-8 pointer-events-none">
             <div className="relative flex items-center justify-center w-[184px] h-[184px]">
               <div
+                ref={accOuterRef}
                 className="w-[180px] h-[180px] rounded-full border-[5px] border-teal-400 will-change-transform"
-                style={{
-                  transform: `scale3d(${(0.34 + (targetPos.focusProgress / 100) * 0.66).toFixed(4)}, ${(0.34 + (targetPos.focusProgress / 100) * 0.66).toFixed(4)}, 1)`,
-                }}
+                style={{ transform: 'scale3d(0.67, 0.67, 1)' }}
               />
               <div
+                ref={accInnerRef}
                 className="absolute w-[52px] h-[52px] rounded-full bg-teal-300 will-change-transform"
-                style={{
-                  transform: `scale3d(${(0.30 + (targetPos.focusProgress / 100) * 0.70).toFixed(4)}, ${(0.30 + (targetPos.focusProgress / 100) * 0.70).toFixed(4)}, 1)`,
-                }}
+                style={{ transform: 'scale3d(0.65, 0.65, 1)' }}
               />
             </div>
 
-            <span className="mt-1 text-xs font-mono text-teal-300 tracking-tight">
-              {targetPos.focusProgress > 50 ? farRelaxLabel : nearFocusLabel}
+            <span className="mt-1 text-base font-mono font-bold text-teal-300 tracking-tight">
+              {isFarRelax ? farRelaxLabel : nearFocusLabel}
             </span>
           </div>
         ) : (
           <div
+            ref={gazeDotRef}
             className="absolute z-10 flex items-center justify-center will-change-transform"
             style={{
-              transform: `translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, 0)`,
+              transform: 'translate3d(0px, 0px, 0)',
             }}
           >
             {/* Outer soft halo */}
@@ -543,7 +602,7 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
 
         {/* Corner direction hint */}
         {currentExercise.id === 'circle' && (
-          <div className="absolute top-3 right-3 text-[11px] font-medium text-teal-300/90 bg-slate-900/80 px-2.5 py-1 rounded-lg border border-slate-800">
+          <div className="absolute top-3 right-3 text-xs sm:text-sm font-semibold text-teal-300/95 bg-slate-900/85 px-3 py-1 rounded-lg border border-slate-800">
             {exerciseSecondsLeft > halfDuration
               ? language === 'en'
                 ? '↻ Clockwise'
@@ -572,8 +631,8 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
 
         {/* Bottom instruction caption */}
         <div className="absolute bottom-3 left-3 right-3 text-center">
-          <p className="inline-flex items-center gap-1.5 text-xs text-slate-200 bg-slate-900/85 px-3 py-1.5 rounded-xl border border-slate-800/90">
-            <Sparkles className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+          <p className="inline-flex items-center gap-1.5 text-base font-medium text-slate-100 bg-slate-900/85 px-4 py-2 rounded-xl border border-slate-800/90 leading-snug">
+            <Sparkles className="w-4 h-4 text-teal-400 shrink-0" />
             <span>{currentExercise.instruction[language] || currentExercise.instruction.ko}</span>
           </p>
         </div>
@@ -592,8 +651,8 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
                 }`}
               />
               <span
-                className={`block text-[10px] truncate ${
-                  isCurrent ? 'font-bold text-teal-700' : 'text-slate-400'
+                className={`block text-xs sm:text-sm truncate ${
+                  isCurrent ? 'font-bold text-teal-700' : 'font-medium text-slate-600'
                 }`}
               >
                 {ex.shortLabel[language] || ex.shortLabel.ko}

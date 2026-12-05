@@ -6,7 +6,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   TopNavbar,
-  BottomTabBar,
   ActiveTab,
 } from './components/Navigation';
 import { MascotGuide } from './components/MascotGuide';
@@ -22,6 +21,7 @@ import { ShareModal } from './components/ShareModal';
 import { StoreSEOGuideModal } from './components/StoreSEOGuideModal';
 import { AdBanner } from './components/AdBanner';
 import { AppOpenAdOverlay } from './components/AppOpenAdOverlay';
+import { EyeRestRelaxationModal } from './components/EyeRestRelaxationModal';
 import { PWAInstallModal } from './components/PWAInstallModal';
 import { OfflineBanner } from './components/OfflineBanner';
 import { usePWAInstall } from './hooks/usePWAInstall';
@@ -42,14 +42,8 @@ import { UserPreferences, AppLanguage } from './types';
 import { audioGuide } from './utils/audioGuide';
 import { getTranslation } from './utils/i18n';
 import {
-  Sparkles,
-  BookOpen,
-  Calendar,
-  Flame,
-  Award,
-  ChevronRight,
+  ArrowLeft,
   ShieldCheck,
-  Heart,
 } from 'lucide-react';
 
 export default function App() {
@@ -63,8 +57,12 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState<number>(0);
   const [isAppOpenAdVisible, setIsAppOpenAdVisible] = useState<boolean>(false);
   const [adTriggerReason, setAdTriggerReason] = useState<'navigation' | 'completion'>('navigation');
+  const [isEyeRestOpen, setIsEyeRestOpen] = useState<boolean>(false);
+  const [routineResetSignal, setRoutineResetSignal] = useState<number>(0);
   const [nativeBannerHeight, setNativeBannerHeight] = useState<number>(0);
   const lastWebAdShownAtRef = useRef<number>(0);
+  const pendingEyeRestAfterAdRef = useRef<boolean>(false);
+  const completionAdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isNative = isNativeApp();
   const showDevGuide = isDevEnvironment();
 
@@ -127,50 +125,91 @@ export default function App() {
     }
   }, [preferences.nightMode]);
 
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      const rootPx =
+        preferences.fontSize === 'extra-large'
+          ? '18.5px'
+          : preferences.fontSize === 'large'
+          ? '17px'
+          : '16px';
+      document.documentElement.style.fontSize = rootPx;
+    }
+  }, [preferences.fontSize]);
+
   const handleSelectTab = (newTab: ActiveTab) => {
     if (newTab === activeTab) return;
     setActiveTab(newTab);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    if (isNative) {
-      // Page/Tab navigation interstitial ad (ca-app-pub-2281115817010682/8542034027)
-      void showNativeInterstitial({ minCooldownMs: 30000 });
-    } else {
-      const now = Date.now();
-      if (now - lastWebAdShownAtRef.current >= 30000) {
-        lastWebAdShownAtRef.current = now;
-        setAdTriggerReason('navigation');
-        setIsAppOpenAdVisible(true);
-      }
-    }
   };
 
-  const handleSessionFinished = () => {
+  const handleSessionFinished = (options?: {
+    openEyeRestAfterAd?: boolean;
+    showAd?: boolean;
+  }) => {
+    const openEyeRestAfterAd = options?.openEyeRestAfterAd ?? false;
+    const shouldShowAd = options?.showAd ?? true;
+
     const sessions = loadSessions();
     setStreakCount(calculateStreak(sessions));
     setRefreshKey((k) => k + 1);
 
-    setTimeout(() => {
+    if (!shouldShowAd) {
+      return;
+    }
+
+    if (completionAdTimerRef.current !== null) {
+      clearTimeout(completionAdTimerRef.current);
+      completionAdTimerRef.current = null;
+    }
+
+    completionAdTimerRef.current = setTimeout(() => {
+      completionAdTimerRef.current = null;
       if (isNative) {
-        void showNativeInterstitial({ force: true, minCooldownMs: 10000 });
+        void showNativeInterstitial({ force: true, minCooldownMs: 10000 }).finally(() => {
+          if (openEyeRestAfterAd) {
+            audioGuide.unlockAudio();
+            setIsEyeRestOpen(true);
+          }
+        });
       } else {
+        pendingEyeRestAfterAdRef.current = openEyeRestAfterAd;
         lastWebAdShownAtRef.current = Date.now();
         setAdTriggerReason('completion');
         setIsAppOpenAdVisible(true);
       }
-    }, 1200);
+    }, 1600);
   };
 
-  const handleToggleNightMode = () => {
-    const updated: UserPreferences = {
-      ...preferences,
-      nightMode: !preferences.nightMode,
-    };
-    setPreferences(updated);
-    savePreferences(updated);
-    if (updated.nightMode) {
-      audioGuide.playSuccessChime();
+  const handleDismissWebAd = () => {
+    setIsAppOpenAdVisible(false);
+    if (pendingEyeRestAfterAdRef.current) {
+      pendingEyeRestAfterAdRef.current = false;
+      audioGuide.unlockAudio();
+      void audioGuide.startRelaxationMusic();
+      setIsEyeRestOpen(true);
+    }
+  };
+
+  const handleOpenEyeRestManually = () => {
+    if (completionAdTimerRef.current !== null) {
+      clearTimeout(completionAdTimerRef.current);
+      completionAdTimerRef.current = null;
+    }
+    pendingEyeRestAfterAdRef.current = false;
+    audioGuide.unlockAudio();
+    void audioGuide.startRelaxationMusic();
+    setIsEyeRestOpen(true);
+  };
+
+  const handleCloseEyeRest = () => {
+    setIsEyeRestOpen(false);
+    setActiveTab('routine');
+    setRoutineResetSignal((n) => n + 1);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -207,33 +246,37 @@ export default function App() {
         preferences.nightMode ? 'night-mode bg-black text-zinc-100' : 'bg-slate-50 text-slate-800'
       } ${preferences.warmFilter ? 'warm-tint' : ''} ${preferences.highContrast ? 'high-contrast' : ''} ${fontSizeClass}`}
     >
-      {/* 1. Header Bar following Top Bar Contract */}
+      {/* 1. Header Bar */}
       <TopNavbar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
-        onOpenReminder={() => setIsReminderOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
-        streakCount={streakCount}
-        nightMode={preferences.nightMode}
-        onToggleNightMode={handleToggleNightMode}
-        onOpenInstall={openInstallModal}
         onOpenShare={() => setIsShareOpen(true)}
-        onOpenStoreSEO={showDevGuide ? () => setIsStoreSEOOpen(true) : undefined}
-        isInstalled={isInstalled}
-        isAndroidWeb={isAndroidWeb}
         language={preferences.language || 'ko'}
         onSelectLanguage={handleLanguageChange}
       />
 
       {/* 2. Main Content Area */}
       <main
-        className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-4 pb-36 md:pb-20 space-y-4"
+        className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-4 pb-24 md:pb-16 space-y-4"
         style={
           isNative
-            ? { paddingBottom: `${(nativeBannerHeight > 0 ? nativeBannerHeight : 60) + 88}px` }
+            ? { paddingBottom: `${(nativeBannerHeight > 0 ? nativeBannerHeight : 60) + 24}px` }
             : undefined
         }
       >
+        {(activeTab === 'pattern' || activeTab === 'vision_test' || activeTab === 'stats') && (
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => handleSelectTab('routine')}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200/80 text-base font-bold text-slate-800 hover:text-teal-700 hover:border-teal-300 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{t.settings.backToRoutine}</span>
+            </button>
+          </div>
+        )}
         {/* Mascot Coaching Guide Card */}
         <MascotGuide
           targetGroup={preferences.targetGroup}
@@ -258,14 +301,16 @@ export default function App() {
             <DailyRoutine3Min
               targetGroup={preferences.targetGroup}
               voiceEnabled={preferences.voiceGuide}
-              onFinish={handleSessionFinished}
+              onFinish={() => handleSessionFinished({ openEyeRestAfterAd: true, showAd: true })}
+              onOpenEyeRest={handleOpenEyeRestManually}
+              resetSignal={routineResetSignal}
               language={preferences.language || 'ko'}
             />
 
             {/* Scientific Evidence & Quick Highlights */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2">
-              <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-teal-700" />
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-2.5">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-1.5">
+                <ShieldCheck className="w-5 h-5 text-teal-700 shrink-0" />
                 <span>
                   {preferences.language === 'en'
                     ? 'Why is the 3-minute Gabor routine effective?'
@@ -280,7 +325,7 @@ export default function App() {
                     : '왜 하루 3분 루틴이 효과적인가요?'}
                 </span>
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
                 {preferences.language === 'en'
                   ? 'According to clinical trials and UC Berkeley vision research, practicing Gabor patches for 3 minutes daily promotes neuroplasticity in the visual cortex to restore blurred edges, meaningfully improving perceived acuity in presbyopia and myopia.'
                   : preferences.language === 'ja'
@@ -293,7 +338,7 @@ export default function App() {
                   ? 'Selon les études cliniques et les recherches de l’Université de Berkeley, pratiquer les patchs de Gabor 3 min par jour stimule la neuroplasticité du cortex visuel, améliorant nettement la netteté perçue pour la presbytie et la fatigue oculaire.'
                   : '안과 전문의 히라마쓰 루이 박사의 임상 및 UC 버클리 시각과학 연구에 따르면, 가보르 패치를 하루 3분씩 지속할 경우 뇌의 시각 피질에서 흐릿한 윤곽을 복원하는 신경 가소성(Neuroplasticity)이 촉진되어 노안과 청소년 근시의 체감 시력이 유의미하게 개선됩니다.'}
               </p>
-              <div className="pt-1 flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] text-teal-700 font-medium">
+              <div className="pt-1 flex flex-wrap items-center gap-2 sm:gap-3 text-sm sm:text-base text-teal-700 font-semibold">
                 <span>
                   {preferences.language === 'en'
                     ? 'Glasses & Contacts OK'
@@ -346,7 +391,9 @@ export default function App() {
             <GaborStageGame
               targetGroup={preferences.targetGroup}
               voiceEnabled={preferences.voiceGuide}
-              onSessionComplete={handleSessionFinished}
+              onSessionComplete={(shouldShowAd) =>
+                handleSessionFinished({ openEyeRestAfterAd: false, showAd: shouldShowAd })
+              }
               language={preferences.language || 'ko'}
             />
           </div>
@@ -368,7 +415,9 @@ export default function App() {
           <div className="animate-in fade-in duration-200">
             <EyeStretchingStudio
               voiceEnabled={preferences.voiceGuide}
-              onSessionComplete={handleSessionFinished}
+              onSessionComplete={(_session, shouldShowAd) =>
+                handleSessionFinished({ openEyeRestAfterAd: false, showAd: shouldShowAd })
+              }
               language={preferences.language || 'ko'}
             />
           </div>
@@ -378,7 +427,7 @@ export default function App() {
         {activeTab === 'vision_test' && (
           <div className="animate-in fade-in duration-200">
             <VisionAcuityTest
-              onTestComplete={handleSessionFinished}
+              onTestComplete={() => handleSessionFinished({ openEyeRestAfterAd: false, showAd: true })}
               language={preferences.language || 'ko'}
             />
           </div>
@@ -396,18 +445,10 @@ export default function App() {
         )}
       </main>
 
-      {/* 2.5 Persistent AdBanner (Web AdSense fallback; hidden when native AdMob banner is active) */}
-      <AdBanner className="fixed bottom-16 left-0 right-0 z-30 md:static md:bottom-auto shadow-md" />
+      {/* 2.5 Persistent AdBanner anchored at bottom-0 on mobile web */}
+      <AdBanner className="fixed bottom-0 left-0 right-0 z-30 pb-safe md:static md:bottom-auto md:pb-0 shadow-md" />
 
-      {/* 3. Mobile Ergonomic Bottom Tab Bar */}
-      <BottomTabBar
-        activeTab={activeTab}
-        onSelectTab={handleSelectTab}
-        language={preferences.language || 'ko'}
-        bottomOffsetPx={isNative ? nativeBannerHeight : 0}
-      />
-
-      {/* 4. Modals */}
+      {/* 3. Modals */}
       <ReminderModal
         isOpen={isReminderOpen}
         onClose={() => setIsReminderOpen(false)}
@@ -419,6 +460,11 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         preferences={preferences}
         onUpdatePreferences={(newPrefs) => setPreferences(newPrefs)}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        onOpenReminder={() => setIsReminderOpen(true)}
+        onOpenShare={() => setIsShareOpen(true)}
+        streakCount={streakCount}
         onOpenInstall={openInstallModal}
         onOpenStoreSEO={showDevGuide ? () => setIsStoreSEOOpen(true) : undefined}
         isInstalled={isInstalled}
@@ -459,8 +505,15 @@ export default function App() {
       {/* Web Ad Overlay (Tab navigation 30s cooldown & session completion; skipped inside native app) */}
       <AppOpenAdOverlay
         isOpen={isAppOpenAdVisible}
-        onDismiss={() => setIsAppOpenAdVisible(false)}
+        onDismiss={handleDismissWebAd}
         triggerReason={adTriggerReason}
+        language={preferences.language || 'ko'}
+      />
+
+      {/* Post-Ad Closed-Eye Soothing Music Relaxation Sanctuary */}
+      <EyeRestRelaxationModal
+        isOpen={isEyeRestOpen}
+        onClose={handleCloseEyeRest}
         language={preferences.language || 'ko'}
       />
     </div>

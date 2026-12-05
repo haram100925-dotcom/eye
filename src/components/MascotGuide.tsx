@@ -195,24 +195,24 @@ export const MascotGuide: React.FC<MascotGuideProps> = ({
 
   return (
     <>
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-3.5 shadow-xs transition-all">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-xs transition-all">
         <div className="flex items-center justify-between gap-3">
           {/* Coach Identity & Guidance */}
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center shrink-0 border border-teal-100 font-bold text-xs">
-              <Focus className="w-4 h-4 text-teal-700" />
+            <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center shrink-0 border border-teal-100 font-bold text-sm">
+              <Focus className="w-4.5 h-4.5 text-teal-700" />
             </div>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+              <div className="flex items-center gap-1.5 text-sm text-slate-600">
                 <span className="font-bold text-slate-900">{t.coach.title}</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-teal-700 font-medium">
+                <span className="text-teal-700 font-semibold">
                   {targetGroup === 'presbyopia' ? t.coach.tagPresbyopia : targetGroup === 'youth' ? t.coach.tagYouth : t.coach.tagGeneral}
                 </span>
               </div>
               {!isCollapsed && (
-                <p className="text-xs text-slate-700 truncate mt-0.5 max-w-lg leading-relaxed">
+                <p className="hidden sm:block text-base sm:text-[17px] text-slate-700 mt-1.5 max-w-xl leading-relaxed">
                   {message}
                 </p>
               )}
@@ -225,31 +225,31 @@ export const MascotGuide: React.FC<MascotGuideProps> = ({
               onClick={handleReadAloud}
               title={t.coach.readAloud}
               aria-label={t.coach.readAloud}
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 hover:text-teal-700 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-600 hover:text-teal-700 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
             >
-              <Volume2 className="w-4 h-4" />
+              <Volume2 className="w-4.5 h-4.5" />
             </button>
             <button
               onClick={() => setShowTutorialModal(true)}
-              className="text-xs text-slate-600 hover:text-teal-800 font-medium px-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-1 cursor-pointer"
+              className="text-sm text-slate-700 hover:text-teal-800 font-semibold px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-1 cursor-pointer"
             >
-              <BookOpen className="w-3.5 h-3.5 text-teal-700" />
+              <BookOpen className="w-4 h-4 text-teal-700" />
               <span className="hidden sm:inline">{t.coach.principleGuide}</span>
             </button>
             <button
               onClick={() => setIsCollapsed(!isCollapsed)}
               title={isCollapsed ? t.coach.expand : t.coach.collapse}
               aria-label={isCollapsed ? t.coach.expand : t.coach.collapse}
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-lg transition-colors cursor-pointer"
             >
-              <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`} />
+              <ChevronRight className={`w-4.5 h-4.5 transition-transform duration-200 ${isCollapsed ? '' : 'rotate-90'}`} />
             </button>
           </div>
         </div>
 
         {/* Expanded detail when clicked or active */}
         {!isCollapsed && (
-          <div className="sm:hidden mt-2 pt-2 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">
+          <div className="sm:hidden mt-3 pt-3 border-t border-slate-100 text-base text-slate-700 leading-relaxed">
             {message}
           </div>
         )}
@@ -272,20 +272,20 @@ export const MascotGuide: React.FC<MascotGuideProps> = ({
                 <img src={mascotGuideImg} alt="눈초리" className="w-full h-full object-cover" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">{t.coach.modalTitle}</h3>
-                <p className="text-xs text-slate-500">{t.coach.modalSubtitle}</p>
+                <h3 className="text-lg font-bold text-slate-900">{t.coach.modalTitle}</h3>
+                <p className="text-sm text-slate-500">{t.coach.modalSubtitle}</p>
               </div>
             </div>
 
             <div className="bg-teal-50/60 border border-teal-100 rounded-2xl p-4 mb-4">
-              <h4 className="text-sm font-bold text-teal-900 mb-1.5 flex items-center gap-1.5">
+              <h4 className="text-lg font-bold text-teal-900 mb-2 flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-teal-600" />
                 {tutorialSteps[tutorialStep].title}
               </h4>
-              <p className="text-xs leading-relaxed text-slate-700 mb-3">
+              <p className="text-base leading-relaxed text-slate-700 mb-3">
                 {tutorialSteps[tutorialStep].desc}
               </p>
-              <div className="bg-white rounded-xl p-2.5 border border-teal-100/80 text-[11px] text-teal-800">
+              <div className="bg-white rounded-xl p-3 border border-teal-100/80 text-sm sm:text-base text-teal-800 leading-relaxed">
                 <span className="font-semibold">{t.coach.practiceTip}</span> {tutorialSteps[tutorialStep].tip}
               </div>
             </div>
@@ -309,7 +309,7 @@ export const MascotGuide: React.FC<MascotGuideProps> = ({
                 {tutorialStep > 0 && (
                   <button
                     onClick={() => setTutorialStep((prev) => prev - 1)}
-                    className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-xl transition-colors cursor-pointer"
+                    className="px-3.5 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 rounded-xl transition-colors cursor-pointer"
                   >
                     {t.coach.prev}
                   </button>
@@ -317,15 +317,15 @@ export const MascotGuide: React.FC<MascotGuideProps> = ({
                 {tutorialStep < tutorialSteps.length - 1 ? (
                   <button
                     onClick={() => setTutorialStep((prev) => prev + 1)}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors flex items-center gap-1 shadow-sm cursor-pointer"
+                    className="px-4 py-2 text-sm font-bold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors flex items-center gap-1 shadow-sm cursor-pointer"
                   >
                     <span>{t.coach.next}</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-4 h-4" />
                   </button>
                 ) : (
                   <button
                     onClick={() => setShowTutorialModal(false)}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors shadow-sm cursor-pointer"
+                    className="px-4 py-2 text-sm font-bold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors shadow-sm cursor-pointer"
                   >
                     {t.coach.startTraining}
                   </button>
