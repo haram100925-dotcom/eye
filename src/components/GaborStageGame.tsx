@@ -88,11 +88,41 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
 
   // Stereogram in level 5 & 8
   const stereogramCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const confettiInstanceRef = useRef<ReturnType<typeof confetti.create> | null>(null);
   const [stereogramShape, setStereogramShape] = useState<StereogramShape>('heart');
   const [stereogramGuessed, setStereogramGuessed] = useState<boolean>(false);
 
   useEffect(() => {
     setUnlockedLevelState(getUnlockedLevel());
+    return () => {
+      try {
+        confettiInstanceRef.current?.reset();
+      } catch {
+        // Ignore confetti cleanup errors
+      }
+    };
+  }, []);
+
+  const fireStageConfetti = useCallback(() => {
+    requestAnimationFrame(() => {
+      try {
+        const canvas = confettiCanvasRef.current;
+        if (!canvas) return;
+        if (!confettiInstanceRef.current) {
+          confettiInstanceRef.current = confetti.create(canvas, { resize: true, useWorker: false });
+        }
+        void confettiInstanceRef.current({
+          particleCount: 50,
+          spread: 60,
+          origin: { y: 0.6 },
+          colors: ['#0f766e', '#14b8a6', '#f59e0b', '#3b82f6'],
+          disableForReducedMotion: true,
+        });
+      } catch {
+        // Confetti fallback
+      }
+    });
   }, []);
 
   // Timer countdown
@@ -327,15 +357,7 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
     setUnlockedLevel(nextLvl);
     setUnlockedLevelState(getUnlockedLevel());
 
-    try {
-      confetti({
-        particleCount: 50,
-        spread: 60,
-        origin: { y: 0.6 },
-      });
-    } catch {
-      // Fallback
-    }
+    fireStageConfetti();
 
     // Record session
     addSession({
@@ -370,7 +392,16 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+    <div
+      className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-4"
+      style={{ transform: 'translateZ(0)', isolation: 'isolate' }}
+    >
+      <canvas
+        ref={confettiCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 w-full h-full z-20"
+        style={{ backgroundColor: 'transparent' }}
+      />
       {/* Top Header: Current stage selector or in-game status */}
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>

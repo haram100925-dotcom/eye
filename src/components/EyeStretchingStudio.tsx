@@ -84,6 +84,39 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
 
   const courseNaturalIdsRef = useRef<Set<string>>(new Set());
   const prevCourseSecsRef = useRef<number>(totalCourseSeconds);
+  const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const confettiInstanceRef = useRef<ReturnType<typeof confetti.create> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      try {
+        confettiInstanceRef.current?.reset();
+      } catch {
+        // Ignore confetti cleanup errors
+      }
+    };
+  }, []);
+
+  const fireCardConfetti = useCallback(() => {
+    requestAnimationFrame(() => {
+      try {
+        const canvas = confettiCanvasRef.current;
+        if (!canvas) return;
+        if (!confettiInstanceRef.current) {
+          confettiInstanceRef.current = confetti.create(canvas, { resize: true, useWorker: false });
+        }
+        void confettiInstanceRef.current({
+          particleCount: 65,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#0f766e', '#14b8a6', '#f59e0b', '#3b82f6'],
+          disableForReducedMotion: true,
+        });
+      } catch {
+        // Confetti fallback
+      }
+    });
+  }, []);
 
   // Derive active exercise index & countdown inside the 60s full course
   const getCourseProgress = useCallback(
@@ -120,15 +153,7 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
       };
       audioGuide.speak(donePhrases[language] || donePhrases.ko, undefined, undefined, language);
 
-      try {
-        confetti({
-          particleCount: 75,
-          spread: 75,
-          origin: { y: 0.6 },
-        });
-      } catch {
-        // Confetti fallback
-      }
+      fireCardConfetti();
 
       const record = addSession({
         date: new Date().toISOString().split('T')[0],
@@ -144,7 +169,7 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
         onSessionComplete(record, shouldShowAd);
       }
     },
-    [language, mode, onSessionComplete]
+    [language, mode, onSessionComplete, fireCardConfetti]
   );
 
   // Pure countdown timer
@@ -279,7 +304,16 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4">
+    <div
+      className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4"
+      style={{ transform: 'translateZ(0)', isolation: 'isolate' }}
+    >
+      <canvas
+        ref={confettiCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 w-full h-full z-20"
+        style={{ backgroundColor: 'transparent' }}
+      />
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2.5 min-w-0">
