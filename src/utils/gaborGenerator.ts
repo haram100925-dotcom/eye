@@ -285,7 +285,10 @@ export function renderGaborToCanvas(
 export function getGaborDataUrl(params: GaborParams): string {
   const canvas = document.createElement('canvas');
   renderGaborToCanvas(canvas, params);
-  return canvas.toDataURL('image/png');
+  const url = canvas.toDataURL('image/png');
+  canvas.width = 0;
+  canvas.height = 0;
+  return url;
 }
 
 export type StereogramShape = 'heart' | 'star' | 'circle' | 'ring' | 'diamond' | 'pyramid';

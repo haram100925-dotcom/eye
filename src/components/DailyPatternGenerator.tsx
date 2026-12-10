@@ -35,7 +35,9 @@ interface DailyPatternProps {
   language?: AppLanguage;
 }
 
-const sampleNatureImg = '/src/assets/images/sample_nature_view_1790721080406.jpg';
+import sampleNatureImg from '../assets/images/sample_nature_view_1790721080406.jpg';
+
+const MAX_UPLOAD_DIM = 520;
 
 export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
   targetGroup,
@@ -124,6 +126,8 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
         ctx.drawImage(tempCanvas, x, y);
       }
     }
+    tempCanvas.width = 0;
+    tempCanvas.height = 0;
     setDailyTotalTargets(targetCount);
     setDailyFoundCount(0);
     setCompletedDailyTask(false);
@@ -132,53 +136,85 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
   useEffect(() => {
     if (activeTab === 'daily') {
       generateDailyPattern();
+    } else if (dailyCanvasRef.current) {
+      dailyCanvasRef.current.width = 0;
+      dailyCanvasRef.current.height = 0;
     }
   }, [activeTab, generateDailyPattern]);
 
-  // Handle custom image upload
+  // Handle custom image upload (downscale to <=520px to prevent large decoded bitmap memory spikes)
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setSelectedImageSrc(event.target.result as string);
+    if (!file) return;
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, MAX_UPLOAD_DIM / Math.max(img.width || 1, img.height || 1));
+        const targetW = Math.max(1, Math.round((img.width || MAX_UPLOAD_DIM) * scale));
+        const targetH = Math.max(1, Math.round((img.height || MAX_UPLOAD_DIM) * scale));
+        const resizeCanvas = document.createElement('canvas');
+        resizeCanvas.width = targetW;
+        resizeCanvas.height = targetH;
+        const rCtx = resizeCanvas.getContext('2d');
+        if (rCtx) {
+          rCtx.drawImage(img, 0, 0, targetW, targetH);
+          const optimizedDataUrl = resizeCanvas.toDataURL('image/jpeg', 0.86);
+          setSelectedImageSrc(optimizedDataUrl);
           setCustomViewMode('mosaic');
         }
-      };
-      reader.readAsDataURL(file);
-    }
+        resizeCanvas.width = 0;
+        resizeCanvas.height = 0;
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+    img.src = objectUrl;
   };
 
-  // Convert uploaded/selected image into Gabor Orientation Mosaic (High resolution 520px)
+  // Convert uploaded/selected image into Gabor Orientation Mosaic (520px)
   const renderCustomGaborMosaic = useCallback(() => {
     if (!customCanvasRef.current || !selectedImageSrc) return;
     setIsProcessing(true);
 
+    let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = selectedImageSrc;
     img.onload = () => {
+      if (cancelled) return;
       const canvas = customCanvasRef.current;
-      if (!canvas) return;
+      if (!canvas) {
+        setIsProcessing(false);
+        return;
+      }
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) {
+        setIsProcessing(false);
+        return;
+      }
 
-      const size = 520; // High resolution large canvas
+      const size = 520;
       canvas.width = size;
       canvas.height = size;
 
-      // Draw original image on small offscreen canvas to sample luminance gradients
       const offCanvas = document.createElement('canvas');
       offCanvas.width = mosaicResolution;
       offCanvas.height = mosaicResolution;
       const offCtx = offCanvas.getContext('2d');
-      if (!offCtx) return;
+      if (!offCtx) {
+        offCanvas.width = 0;
+        offCanvas.height = 0;
+        setIsProcessing(false);
+        return;
+      }
 
       offCtx.drawImage(img, 0, 0, mosaicResolution, mosaicResolution);
       const imgData = offCtx.getImageData(0, 0, mosaicResolution, mosaicResolution).data;
 
-      // Clear main canvas
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 0, size, size);
 
@@ -191,10 +227,8 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
           const r = imgData[idx];
           const g = imgData[idx + 1];
           const b = imgData[idx + 2];
-          // Luminance calculation
           const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
-          // Estimate local angle based on neighbor contrast
           let angle = (lum / 255) * 180;
           if (x > 0) {
             const leftLum =
@@ -219,16 +253,53 @@ export const DailyPatternGenerator: React.FC<DailyPatternProps> = ({
         }
       }
 
+      offCanvas.width = 0;
+      offCanvas.height = 0;
+      patchCanvas.width = 0;
+      patchCanvas.height = 0;
+
       setIsProcessing(false);
       audioGuide.playSuccessChime();
+    };
+    img.onerror = () => {
+      if (!cancelled) {
+        setIsProcessing(false);
+      }
+    };
+    img.src = selectedImageSrc;
+
+    return () => {
+      cancelled = true;
+      img.onload = null;
+      img.onerror = null;
     };
   }, [selectedImageSrc, mosaicResolution]);
 
   useEffect(() => {
     if (activeTab === 'custom') {
-      renderCustomGaborMosaic();
+      return renderCustomGaborMosaic();
     }
+    if (customCanvasRef.current) {
+      customCanvasRef.current.width = 0;
+      customCanvasRef.current.height = 0;
+    }
+    return undefined;
   }, [activeTab, renderCustomGaborMosaic]);
+
+  useEffect(() => {
+    const dailyCanvas = dailyCanvasRef.current;
+    const customCanvas = customCanvasRef.current;
+    return () => {
+      if (dailyCanvas) {
+        dailyCanvas.width = 0;
+        dailyCanvas.height = 0;
+      }
+      if (customCanvas) {
+        customCanvas.width = 0;
+        customCanvas.height = 0;
+      }
+    };
+  }, []);
 
   const handleCompleteDaily = () => {
     setCompletedDailyTask(true);

@@ -40,6 +40,16 @@ export const GaborPatchCanvas: React.FC<GaborPatchCanvasProps> = ({
     });
   }, [size, orientationDeg, wavelength, phase, contrast, sigma, gamma]);
 
+  useEffect(() => {
+    return () => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    };
+  }, []);
+
   return (
     <div
       role={onClick ? 'button' : undefined}

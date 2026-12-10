@@ -95,11 +95,21 @@ export const GaborStageGame: React.FC<GaborStageGameProps> = ({
 
   useEffect(() => {
     setUnlockedLevelState(getUnlockedLevel());
+    const confettiCanvas = confettiCanvasRef.current;
+    const stereogramCanvas = stereogramCanvasRef.current;
     return () => {
       try {
         confettiInstanceRef.current?.reset();
       } catch {
         // Ignore confetti cleanup errors
+      }
+      if (confettiCanvas) {
+        confettiCanvas.width = 0;
+        confettiCanvas.height = 0;
+      }
+      if (stereogramCanvas) {
+        stereogramCanvas.width = 0;
+        stereogramCanvas.height = 0;
       }
     };
   }, []);

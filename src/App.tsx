@@ -75,6 +75,33 @@ export default function App() {
     }
   }, [isNative]);
 
+  // Lifecycle-aware memory release on backgrounding or Android onTrimMemory
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        audioGuide.releaseUnusedMemory(true);
+      }
+    };
+    const handleTrimMemory = () => {
+      audioGuide.releaseUnusedMemory(typeof document !== 'undefined' ? document.hidden : false);
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('cronyaTrimMemory', handleTrimMemory);
+    }
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('cronyaTrimMemory', handleTrimMemory);
+      }
+    };
+  }, []);
+
   // Official live production deployment URL
   const productionUrl = 'https://cronya.pe.kr/eye/';
   const sharedUrl = productionUrl;

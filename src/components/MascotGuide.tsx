@@ -14,8 +14,7 @@ interface MascotGuideProps {
   language?: AppLanguage;
 }
 
-const mascotGuideImg = '/src/assets/images/eye_mascot_guide_1790721056776.jpg';
-const mascotCelebrateImg = '/src/assets/images/eye_mascot_celebrate_1790721070157.jpg';
+import mascotGuideImg from '../assets/images/eye_mascot_guide_1790721056776.jpg';
 
 export const MascotGuide: React.FC<MascotGuideProps> = ({
   mood = 'coaching',
@@ -167,7 +166,6 @@ export const MascotGuide: React.FC<MascotGuideProps> = ({
 
   const currentLang = language in defaultMessages ? language : 'ko';
   const message = customMessage || defaultMessages[currentLang][mood][targetGroup];
-  const mascotImg = mood === 'cheering' ? mascotCelebrateImg : mascotGuideImg;
 
   const handleReadAloud = () => {
     audioGuide.speak(message, undefined, undefined, language);
@@ -269,7 +267,13 @@ export const MascotGuide: React.FC<MascotGuideProps> = ({
 
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 rounded-2xl overflow-hidden bg-teal-50 border border-teal-200 shrink-0">
-                <img src={mascotGuideImg} alt="눈초리" className="w-full h-full object-cover" />
+                <img
+                  src={mascotGuideImg}
+                  alt="눈초리"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div>
                 <h3 className="text-lg font-bold text-slate-900">{t.coach.modalTitle}</h3>

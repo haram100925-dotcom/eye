@@ -407,12 +407,37 @@ export const GuidedEyeStretchStage: React.FC<GuidedEyeStretchStageProps> = ({
       animRef.current = requestAnimationFrame(tick);
     };
 
-    animRef.current = requestAnimationFrame(tick);
-    return () => {
+    const startLoop = () => {
+      if (animRef.current !== null || (typeof document !== 'undefined' && document.hidden)) return;
+      lastTime = performance.now();
+      animRef.current = requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
       if (animRef.current !== null) {
         cancelAnimationFrame(animRef.current);
         animRef.current = null;
       }
+    };
+
+    const handleVisibility = () => {
+      if (typeof document === 'undefined') return;
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    startLoop();
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+      stopLoop();
     };
   }, [isActive, currentExercise.id, halfDuration]);
 

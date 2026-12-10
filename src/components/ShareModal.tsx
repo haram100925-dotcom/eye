@@ -26,7 +26,12 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const [copied, setCopied] = useState<boolean>(false);
 
   useEffect(() => {
-    if (isOpen && sharedUrl) {
+    if (!isOpen) {
+      setQrDataUrl('');
+      return;
+    }
+    let cancelled = false;
+    if (sharedUrl) {
       QRCode.toDataURL(sharedUrl, {
         width: 256,
         margin: 2,
@@ -35,9 +40,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           light: '#ffffff',
         },
       })
-        .then((url) => setQrDataUrl(url))
+        .then((url) => {
+          if (!cancelled) setQrDataUrl(url);
+        })
         .catch((err) => console.error('QR code generation error', err));
     }
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, sharedUrl]);
 
   if (!isOpen) return null;

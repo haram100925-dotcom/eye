@@ -58,7 +58,6 @@ class AudioGuideManager {
    */
   public unlockAudio(): boolean {
     const ctx = this.initContext();
-    this.ensureRelaxAudioElement();
     if (!ctx) return false;
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => {});
@@ -616,8 +615,29 @@ class AudioGuideManager {
     return run;
   }
 
+  private disposeRelaxAudioResources() {
+    if (this.relaxAudioEl) {
+      try {
+        this.relaxAudioEl.pause();
+        this.relaxAudioEl.removeAttribute('src');
+        this.relaxAudioEl.load();
+      } catch {
+        // Ignore cleanup errors
+      }
+      this.relaxAudioEl = null;
+    }
+    if (this.relaxWavUrl) {
+      try {
+        URL.revokeObjectURL(this.relaxWavUrl);
+      } catch {
+        // Ignore URL revoke errors
+      }
+      this.relaxWavUrl = null;
+    }
+  }
+
   /**
-   * Smoothly fades out and pauses the ambient relaxation music
+   * Smoothly fades out, pauses, and releases the ambient relaxation WAV memory
    */
   public stopRelaxationMusic() {
     this.relaxIsPlaying = false;
@@ -627,14 +647,38 @@ class AudioGuideManager {
       this.relaxDuckTimer = null;
     }
     const audio = this.relaxAudioEl;
-    if (!audio) return;
+    if (!audio) {
+      this.disposeRelaxAudioResources();
+      return;
+    }
 
     this.rampMusicVolume(0.01, 350, () => {
       if (!this.relaxIsPlaying) {
-        audio.pause();
-        audio.currentTime = 0;
+        this.disposeRelaxAudioResources();
       }
     });
+  }
+
+  /**
+   * Releases transient audio buffers and suspends AudioContext when backgrounded or under memory pressure
+   */
+  public releaseUnusedMemory(pauseAudio: boolean = false) {
+    if (pauseAudio) {
+      this.stopSpeaking();
+      if (this.relaxIsPlaying) {
+        this.stopRelaxationMusic();
+      } else {
+        this.disposeRelaxAudioResources();
+      }
+      if (this.ctx && this.ctx.state === 'running') {
+        void this.ctx.suspend().catch(() => {});
+      }
+      return;
+    }
+
+    if (!this.relaxIsPlaying) {
+      this.disposeRelaxAudioResources();
+    }
   }
 
   /**

@@ -68,6 +68,23 @@ export const EyeRestRelaxationModal: React.FC<EyeRestRelaxationModalProps> = ({
   }, []);
 
   const autoReturnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const secondsLeftRef = useRef<number>(DEFAULT_REST_SECONDS);
+  const endAtRef = useRef<number>(0);
+  const onCloseRef = useRef(onClose);
+  const languageRef = useRef(language);
+  const speakEndGuidanceRef = useRef(speakEndGuidance);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
+  useEffect(() => {
+    speakEndGuidanceRef.current = speakEndGuidance;
+  }, [speakEndGuidance]);
 
   const clearAutoReturnTimer = useCallback(() => {
     if (autoReturnTimerRef.current !== null) {
@@ -78,9 +95,19 @@ export const EyeRestRelaxationModal: React.FC<EyeRestRelaxationModalProps> = ({
 
   // Initialize session on open and clean up completely on close
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      clearAutoReturnTimer();
+      secondsLeftRef.current = DEFAULT_REST_SECONDS;
+      endAtRef.current = 0;
+      setSecondsLeft(DEFAULT_REST_SECONDS);
+      setIsPaused(false);
+      setIsCompleted(false);
+      return;
+    }
 
     clearAutoReturnTimer();
+    secondsLeftRef.current = DEFAULT_REST_SECONDS;
+    endAtRef.current = Date.now() + DEFAULT_REST_SECONDS * 1000;
     setSecondsLeft(DEFAULT_REST_SECONDS);
     setIsPaused(false);
     setIsMusicOn(true);
@@ -100,7 +127,7 @@ export const EyeRestRelaxationModal: React.FC<EyeRestRelaxationModalProps> = ({
         startedVoiceRef.current = true;
         setTimeout(() => {
           if (!cancelled) {
-            speakStartGuidance(language);
+            speakStartGuidance(languageRef.current);
           }
         }, 220);
       }
@@ -115,31 +142,48 @@ export const EyeRestRelaxationModal: React.FC<EyeRestRelaxationModalProps> = ({
         void resumeNativeBanner();
       }
     };
-  }, [isOpen, language, speakStartGuidance, clearAutoReturnTimer]);
+  }, [isOpen, speakStartGuidance, clearAutoReturnTimer]);
 
-  // Countdown timer
+  // Wall-clock accurate countdown timer (resilient against browser/WebView timer throttling)
   useEffect(() => {
     if (!isOpen || isPaused || isCompleted) return;
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
+
+    const initialRemaining = Math.max(1, secondsLeftRef.current);
+    endAtRef.current = Date.now() + initialRemaining * 1000;
+
+    const syncClock = () => {
+      const remaining = Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000));
+      if (remaining !== secondsLeftRef.current) {
+        secondsLeftRef.current = remaining;
+        setSecondsLeft(remaining);
+      }
+      if (remaining <= 0) {
+        setIsCompleted(true);
+      }
+    };
+
+    const timer = setInterval(syncClock, 250);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', syncClock);
+    }
+
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', syncClock);
+      }
+    };
   }, [isOpen, isPaused, isCompleted]);
 
-  // Handle rest timer reaching 0 -> chime, voice, then automatically return to Home
+  // Handle completion -> chime, voice, then automatically return to Home (not cancelled by setIsCompleted)
   useEffect(() => {
-    if (!isOpen || isCompleted || secondsLeft > 0) return;
-    setIsCompleted(true);
+    if (!isOpen || !isCompleted) return;
+
     audioGuide.stopRelaxationMusic();
     audioGuide.playGentleRestEndChime();
 
     const voiceTimer = setTimeout(() => {
-      speakEndGuidance(language);
+      speakEndGuidanceRef.current(languageRef.current);
     }, 350);
 
     clearAutoReturnTimer();
@@ -147,14 +191,14 @@ export const EyeRestRelaxationModal: React.FC<EyeRestRelaxationModalProps> = ({
       autoReturnTimerRef.current = null;
       audioGuide.stopRelaxationMusic();
       audioGuide.stopSpeaking();
-      onClose();
+      onCloseRef.current();
     }, 4500);
 
     return () => {
       clearTimeout(voiceTimer);
       clearAutoReturnTimer();
     };
-  }, [isOpen, isCompleted, secondsLeft, language, speakEndGuidance, clearAutoReturnTimer, onClose]);
+  }, [isOpen, isCompleted, clearAutoReturnTimer]);
 
   // GPU-only breathing aura animation (no layout thrash)
   useEffect(() => {
@@ -194,12 +238,36 @@ export const EyeRestRelaxationModal: React.FC<EyeRestRelaxationModalProps> = ({
       animRef.current = requestAnimationFrame(tick);
     };
 
-    animRef.current = requestAnimationFrame(tick);
-    return () => {
+    const startLoop = () => {
+      if (animRef.current !== null || (typeof document !== 'undefined' && document.hidden)) return;
+      animRef.current = requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
       if (animRef.current !== null) {
         cancelAnimationFrame(animRef.current);
         animRef.current = null;
       }
+    };
+
+    const handleVisibility = () => {
+      if (typeof document === 'undefined') return;
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    startLoop();
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+      stopLoop();
     };
   }, [isOpen, isPaused, isCompleted]);
 
@@ -240,7 +308,14 @@ export const EyeRestRelaxationModal: React.FC<EyeRestRelaxationModalProps> = ({
 
   const handleAdd30Sec = () => {
     clearAutoReturnTimer();
-    setSecondsLeft((prev) => prev + 30);
+    const nextSecs = secondsLeftRef.current + 30;
+    secondsLeftRef.current = nextSecs;
+    if (endAtRef.current > Date.now()) {
+      endAtRef.current += 30000;
+    } else {
+      endAtRef.current = Date.now() + nextSecs * 1000;
+    }
+    setSecondsLeft(nextSecs);
     if (isCompleted) {
       setIsCompleted(false);
       setIsPaused(false);

@@ -88,11 +88,16 @@ export const EyeStretchingStudio: React.FC<EyeStretchingStudioProps> = ({
   const confettiInstanceRef = useRef<ReturnType<typeof confetti.create> | null>(null);
 
   useEffect(() => {
+    const canvas = confettiCanvasRef.current;
     return () => {
       try {
         confettiInstanceRef.current?.reset();
       } catch {
         // Ignore confetti cleanup errors
+      }
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
       }
     };
   }, []);

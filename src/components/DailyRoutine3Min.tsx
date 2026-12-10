@@ -117,6 +117,21 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
   const confettiInstanceRef = useRef<ReturnType<typeof confetti.create> | null>(null);
   const idCounterRef = useRef<number>(100);
 
+  useEffect(() => {
+    const canvas = confettiCanvasRef.current;
+    return () => {
+      try {
+        confettiInstanceRef.current?.reset();
+      } catch {
+        // Ignore confetti cleanup errors
+      }
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    };
+  }, []);
+
   const fireCardConfetti = useCallback((opts: { particleCount: number; spread: number; originY: number }) => {
     try {
       const canvas = confettiCanvasRef.current;
@@ -256,10 +271,40 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
         }
         animRef.current = requestAnimationFrame(animate);
       };
-      animRef.current = requestAnimationFrame(animate);
+      const startLoop = () => {
+        if (animRef.current !== null || (typeof document !== 'undefined' && document.hidden)) return;
+        animRef.current = requestAnimationFrame(animate);
+      };
+      const stopLoop = () => {
+        if (animRef.current !== null) {
+          cancelAnimationFrame(animRef.current);
+          animRef.current = null;
+        }
+      };
+      const handleVisibility = () => {
+        if (typeof document === 'undefined') return;
+        if (document.hidden) {
+          stopLoop();
+        } else {
+          startLoop();
+        }
+      };
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibility);
+      }
+      startLoop();
+      return () => {
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', handleVisibility);
+        }
+        stopLoop();
+      };
     }
     return () => {
-      if (animRef.current) cancelAnimationFrame(animRef.current);
+      if (animRef.current) {
+        cancelAnimationFrame(animRef.current);
+        animRef.current = null;
+      }
     };
   }, [currentStep, isActive]);
 
