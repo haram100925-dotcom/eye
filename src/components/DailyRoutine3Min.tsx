@@ -774,18 +774,18 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
       {/* SCREEN 2: HIGH-DENSITY GABOR TRAINING (ALWAYS 3 IDENTICAL SHAPES) */}
       {currentStep === 'gabor' && (
         <div className="space-y-3">
-          {/* Status bar */}
-          <div className="flex items-center justify-between gap-2 text-base bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-800">
+          {/* Status bar (fixed min-height & tabular numbers so combo never shifts layout) */}
+          <div className="flex items-center justify-between gap-2 text-base bg-slate-50 px-3.5 py-2.5 min-h-[52px] rounded-2xl border border-slate-200">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-bold text-slate-800 truncate">
                 {t.routine.currentGoal}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
               {comboCount > 1 && (
-                <span className="flex items-center gap-1 font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-lg text-sm animate-bounce">
-                  <Flame className="w-4 h-4 fill-amber-500" />
+                <span className="flex items-center gap-1 font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-lg text-sm whitespace-nowrap">
+                  <Flame className="w-4 h-4 fill-amber-500 shrink-0" />
                   {language === 'en'
                     ? `${comboCount} Streak!`
                     : language === 'ja'
@@ -793,13 +793,13 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                     : language === 'zh'
                     ? `${comboCount}连击！`
                     : language === 'es'
-                    ? `¡Racha de ${comboCount}!`
+                    ? `¡Racha ${comboCount}!`
                     : language === 'fr'
-                    ? `Série de ${comboCount} !`
+                    ? `Série ${comboCount} !`
                     : `${comboCount}연속!`}
                 </span>
               )}
-              <span className="font-bold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-lg text-sm sm:text-base">
+              <span className="font-bold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-lg text-sm sm:text-base whitespace-nowrap">
                 {language === 'en'
                   ? `Sets: ${gaborMatchesCount}`
                   : language === 'ja'
@@ -807,7 +807,7 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                   : language === 'zh'
                   ? `完成: ${gaborMatchesCount}组`
                   : language === 'es'
-                  ? `Completados: ${gaborMatchesCount}`
+                  ? `Hechos: ${gaborMatchesCount}`
                   : language === 'fr'
                   ? `Réussis : ${gaborMatchesCount}`
                   : `성공: ${gaborMatchesCount}세트`}
@@ -815,105 +815,108 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
             </div>
           </div>
 
-          {/* ACTIVE TARGET SHAPE GUIDE BANNER */}
-          {selectedPatchIds.length > 0 ? (
-            (() => {
-              const firstPatch = gaborPatches.find((p) => selectedPatchIds.includes(p.id));
-              if (!firstPatch) return null;
-              const info = getLocalizedOrientationInfo(firstPatch.orientation, language);
-              const remaining = MATCH_COUNT - selectedPatchIds.length;
-              const previewSize = 44;
-              const scale = previewSize / 60;
+          {/* FIXED-HEIGHT TARGET GUIDE & FEEDBACK SLOT (Zero vertical grid shift on tap) */}
+          <div className="relative h-[96px] sm:h-[92px]">
+            {selectedPatchIds.length > 0 ? (
+              (() => {
+                const firstPatch = gaborPatches.find((p) => selectedPatchIds.includes(p.id));
+                if (!firstPatch) return null;
+                const info = getLocalizedOrientationInfo(firstPatch.orientation, language);
+                const remaining = MATCH_COUNT - selectedPatchIds.length;
+                const previewSize = 44;
+                const scale = previewSize / 60;
 
-              return (
-                <div className="flex items-center justify-between p-3 bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-xs animate-in fade-in zoom-in-95 duration-150">
-                  <div className="flex items-center gap-2.5">
-                    <GaborPatchCanvas
-                      size={previewSize}
-                      orientationDeg={firstPatch.orientation}
-                      wavelength={Math.max(4, Math.round(firstPatch.wavelength * scale))}
-                      contrast={firstPatch.contrast}
-                      phase={firstPatch.phase}
-                      sigma={firstPatch.sigma ? Math.round(firstPatch.sigma * scale) : undefined}
-                      isTargetIndicator
-                      className="shrink-0"
-                    />
-                    <div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
-                        <span>
-                          {language === 'en'
-                            ? 'Target shape:'
-                            : language === 'ja'
-                            ? '目標の形:'
-                            : language === 'zh'
-                            ? '目标形状:'
-                            : language === 'es'
-                            ? 'Forma objetivo:'
-                            : language === 'fr'
-                            ? 'Forme cible :'
-                            : '선택한 목표 모양:'}
-                        </span>
-                        <span className="text-amber-900 bg-amber-200/90 px-2.5 py-0.5 rounded-md font-extrabold text-sm sm:text-base">
-                          {info.label} ({info.symbol})
-                        </span>
+                return (
+                  <div className="h-full flex items-center justify-between gap-2 px-3 py-2 bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <GaborPatchCanvas
+                        size={previewSize}
+                        orientationDeg={firstPatch.orientation}
+                        wavelength={Math.max(4, Math.round(firstPatch.wavelength * scale))}
+                        contrast={firstPatch.contrast}
+                        phase={firstPatch.phase}
+                        sigma={firstPatch.sigma ? Math.round(firstPatch.sigma * scale) : undefined}
+                        isTargetIndicator
+                        className="shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-1.5 min-w-0">
+                          <span className="shrink-0">
+                            {language === 'en'
+                              ? 'Target:'
+                              : language === 'ja'
+                              ? '目標:'
+                              : language === 'zh'
+                              ? '目标:'
+                              : language === 'es'
+                              ? 'Objetivo:'
+                              : language === 'fr'
+                              ? 'Cible :'
+                              : '목표 모양:'}
+                          </span>
+                          <span className="text-amber-900 bg-amber-200/90 px-2 py-0.5 rounded-md font-extrabold text-xs sm:text-sm truncate">
+                            {info.label} ({info.symbol})
+                          </span>
+                        </div>
+                        <p className="text-sm sm:text-base text-slate-700 font-medium pt-0.5 truncate">
+                          {language === 'en' ? (
+                            <>Tap <strong className="text-amber-800 underline">{remaining}</strong> more identical patches!</>
+                          ) : language === 'ja' ? (
+                            <>同じ形をあと <strong className="text-amber-800 underline">{remaining}個</strong> タップ！</>
+                          ) : language === 'zh' ? (
+                            <>请再点击 <strong className="text-amber-800 underline">{remaining}个</strong> 相同图案！</>
+                          ) : language === 'es' ? (
+                            <>Toque <strong className="text-amber-800 underline">{remaining}</strong> parches iguales más</>
+                          ) : language === 'fr' ? (
+                            <>Touchez <strong className="text-amber-800 underline">{remaining}</strong> autres identiques</>
+                          ) : (
+                            <>같은 모양 <strong className="text-amber-800 underline">{remaining}개</strong> 더 터치!</>
+                          )}
+                        </p>
                       </div>
-                      <p className="text-sm sm:text-base text-slate-700 font-medium pt-0.5">
-                        {language === 'en' ? (
-                          <>Tap <strong className="text-amber-800 underline">{remaining}</strong> more identical patches!</>
-                        ) : language === 'ja' ? (
-                          <>全く同じ形のパッチをあと <strong className="text-amber-800 underline">{remaining}個</strong> タップ！</>
-                        ) : language === 'zh' ? (
-                          <>请再点击 <strong className="text-amber-800 underline">{remaining}个</strong> 完全相同形状的斑块！</>
-                        ) : language === 'es' ? (
-                          <>¡Toque <strong className="text-amber-800 underline">{remaining}</strong> parches idénticos más!</>
-                        ) : language === 'fr' ? (
-                          <>Touchez <strong className="text-amber-800 underline">{remaining}</strong> autres patchs identiques !</>
-                        ) : (
-                          <>똑같은 모양 패치를 <strong className="text-amber-800 underline">{remaining}개</strong> 더 터치하세요!</>
-                        )}
-                      </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPatchIds([])}
+                      className="shrink-0 text-sm text-slate-600 hover:text-slate-900 underline font-semibold px-2 py-1 cursor-pointer"
+                    >
+                      {language === 'en' ? 'Cancel' : language === 'ja' ? '取消' : language === 'zh' ? '取消' : language === 'es' ? 'Cancelar' : language === 'fr' ? 'Annuler' : '취소'}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPatchIds([])}
-                    className="text-sm text-slate-600 hover:text-slate-900 underline font-semibold px-2 py-1 cursor-pointer"
-                  >
-                    {language === 'en' ? 'Cancel' : language === 'ja' ? '取消' : language === 'zh' ? '取消' : language === 'es' ? 'Cancelar' : language === 'fr' ? 'Annuler' : '취소'}
-                  </button>
-                </div>
-              );
-            })()
-          ) : (
-            <div className="py-2.5 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm sm:text-base text-slate-700 text-center leading-relaxed">
-              {language === 'en'
-                ? '💡 Tap any patch to see the exact target shape to match 3 identical tiles.'
-                : language === 'ja'
-                ? '💡 1つタップすると、同じ形を3個揃える目標パターンが上に表示されます。'
-                : language === 'zh'
-                ? '💡 点击任意斑块，上方将提示需找出3个完全相同形状的目标图案。'
-                : language === 'es'
-                ? '💡 Toque cualquier parche para ver la forma exacta y reunir 3 idénticos.'
-                : language === 'fr'
-                ? '💡 Touchez un patch pour afficher la forme exacte à associer par 3.'
-                : '💡 아무 패치나 1개 터치하면 똑같이 생긴 모양 3개를 찾도록 상단에 안내됩니다.'}
-            </div>
-          )}
+                );
+              })()
+            ) : (
+              <div className="h-full flex items-center justify-center px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-sm sm:text-base text-slate-700 text-center leading-snug">
+                <span>
+                  {language === 'en'
+                    ? '💡 Tap any patch to see the exact target shape to match 3 identical tiles.'
+                    : language === 'ja'
+                    ? '💡 1つタップすると、同じ形を3個揃える目標パターンがここに表示されます。'
+                    : language === 'zh'
+                    ? '💡 点击任意斑块，此处将提示需找出3个完全相同形状的目标图案。'
+                    : language === 'es'
+                    ? '💡 Toque cualquier parche para ver la forma exacta y reunir 3 idénticos.'
+                    : language === 'fr'
+                    ? '💡 Touchez un patch pour afficher la forme exacte à associer par 3.'
+                    : '💡 아무 패치나 1개 터치하면 똑같이 생긴 모양 3개를 찾도록 이곳에 안내됩니다.'}
+                </span>
+              </div>
+            )}
 
-          {/* Mismatch Alert Hint */}
-          {mismatchHint && (
-            <div className="p-3 bg-rose-50 border border-rose-300 text-rose-800 text-base font-bold rounded-xl text-center shadow-xs animate-in zoom-in-95 duration-150 flex items-center justify-center gap-1.5">
-              <span>⚠️</span>
-              <span>{mismatchHint}</span>
-            </div>
-          )}
+            {/* Non-shifting overlays inside the fixed Target Guide slot */}
+            {mismatchHint && (
+              <div className="pointer-events-none absolute inset-0 z-20 px-3 bg-rose-50/95 border-2 border-rose-300 text-rose-800 text-sm sm:text-base font-bold rounded-2xl text-center shadow-xs flex items-center justify-center gap-1.5">
+                <span className="shrink-0">⚠️</span>
+                <span className="line-clamp-2">{mismatchHint}</span>
+              </div>
+            )}
 
-          {/* Toast Banner for Success */}
-          {successToast && (
-            <div className="p-3 bg-emerald-600 text-white text-base font-bold rounded-xl text-center shadow-md animate-in zoom-in-95 duration-150">
-              {successToast}
-            </div>
-          )}
+            {successToast && !mismatchHint && (
+              <div className="pointer-events-none absolute inset-0 z-20 px-3 bg-emerald-600 text-white text-sm sm:text-base font-bold rounded-2xl text-center shadow-md flex items-center justify-center">
+                <span className="line-clamp-2">{successToast}</span>
+              </div>
+            )}
+          </div>
 
           {/* Screen-filling Dense 24 Gabor Grid (Always 8 sets of 3 identical shapes) */}
           <div className="w-full bg-slate-900/95 p-3 rounded-2xl border border-slate-800 shadow-inner">
@@ -925,10 +928,10 @@ export const DailyRoutine3Min: React.FC<DailyRoutineProps> = ({
                   <div
                     key={item.id}
                     onClick={() => handleSelectGaborPatch(item)}
-                    className={`relative w-full aspect-square rounded-xl p-1 transition-all cursor-pointer flex items-center justify-center select-none ${
+                    className={`relative w-full aspect-square rounded-xl p-1 border transition-colors cursor-pointer flex items-center justify-center select-none ${
                       isSelected
-                        ? 'ring-4 ring-amber-400 bg-amber-400/20 scale-105 shadow-lg z-10'
-                        : 'bg-slate-800 hover:bg-slate-700/90 border border-slate-700/80 active:scale-95'
+                        ? 'border-transparent ring-4 ring-amber-400 bg-amber-400/20 shadow-lg z-10'
+                        : 'border-slate-700/80 bg-slate-800 hover:bg-slate-700/90 active:scale-95'
                     }`}
                   >
                     <GaborPatchCanvas

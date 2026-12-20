@@ -90,7 +90,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "f16095d589505baff4c7de01245349d6"
   }, {
     "url": "index.html",
-    "revision": "4958b96637fb9f2e2deca2f9c7472e1c"
+    "revision": "51a84f8bee41944133a93fc3b741f5f8"
   }, {
     "url": "apple-touch-icon.png",
     "revision": "0a3ac1c58f40b082f13688b8ba27f24f"
@@ -116,16 +116,16 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "screenshots/desktop_16x9_dark.png",
     "revision": "43d646a1756a5c7bb60413a56a732ee3"
   }, {
-    "url": "assets/web-CZC_D3ca.js",
+    "url": "assets/web-DIQf67EL.js",
     "revision": null
   }, {
     "url": "assets/sample_nature_view_1790721080406-DXAPmKoj.jpg",
     "revision": null
   }, {
-    "url": "assets/index-CqHIUZb0.css",
+    "url": "assets/index-si7rfxnI.js",
     "revision": null
   }, {
-    "url": "assets/index-C-M5CQRJ.js",
+    "url": "assets/index-Bjqy4OjL.css",
     "revision": null
   }, {
     "url": "assets/eye_mascot_guide_1790721056776-_QVbCRHR.jpg",
