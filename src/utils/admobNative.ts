@@ -5,15 +5,17 @@ import {
   BannerAdPosition,
   BannerAdSize,
   BannerAdPluginEvents,
-  AppOpenAdPluginEvents,
+  InterstitialAdPluginEvents,
   AdMobBannerSize,
 } from '@capacitor-community/admob';
 
 export const ADMOB_APP_ID = 'ca-app-pub-2281115817010682~4985485283';
 export const ADMOB_BANNER_ID = 'ca-app-pub-2281115817010682/9855115692';
-// Note: In AdMob console, ca-app-pub-2281115817010682/8542034027 is registered as an App Open Ad unit ("앱 오프닝")
+// Legacy App Open ad unit ("페이지 이동시 한번정도"). No longer requested by the app;
+// kept exported so the existing unit ID stays documented for reference/rollback.
 export const ADMOB_APP_OPEN_ID = 'ca-app-pub-2281115817010682/8542034027';
-export const ADMOB_INTERSTITIAL_ID = ADMOB_APP_OPEN_ID;
+// Interstitial ad unit ("노안방지_전면광고_3분완료", created in the AdMob console on 2026-12-27).
+export const ADMOB_INTERSTITIAL_ID = 'ca-app-pub-2281115817010682/2717455107';
 
 export const PLAY_STORE_PACKAGE_ID = 'kr.pe.cronya.twa';
 export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${PLAY_STORE_PACKAGE_ID}`;
@@ -22,11 +24,11 @@ let isInitialized = false;
 let initPromise: Promise<boolean> | null = null;
 let listenersRegistered = false;
 let inFlightLoadPromise: Promise<boolean> | null = null;
-let appOpenReady = false;
-let loadedAppOpenAdId: string | null = null;
-let appOpenLoadedAt = 0;
-let isShowingAppOpen = false;
-let lastAppOpenShownAt = 0;
+let interstitialReady = false;
+let loadedInterstitialAdId: string | null = null;
+let interstitialLoadedAt = 0;
+let isShowingInterstitial = false;
+let lastInterstitialShownAt = 0;
 let consecutiveLoadFailures = 0;
 let bannerLoadFailures = 0;
 let bannerRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -34,8 +36,20 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let showRequestSeq = 0;
 const listenerHandles: PluginListenerHandle[] = [];
 
-// AdMob App Open ads expire after 4 hours; refresh conservatively at 3.5 hours
-const APP_OPEN_EXPIRATION_MS = 3.5 * 60 * 60 * 1000;
+// The native plugin expires a prepared interstitial after 1 hour; refresh conservatively at 55 minutes.
+const INTERSTITIAL_EXPIRATION_MS = 55 * 60 * 1000;
+// Safety net so callers awaiting the ad's dismissal can never stay pending forever.
+const INTERSTITIAL_DISMISS_TIMEOUT_MS = 120000;
+
+interface InterstitialDismissalWaiter {
+  promise: Promise<void>;
+  resolve: () => void;
+  timer: ReturnType<typeof setTimeout>;
+  previousShownAt: number;
+  failed: boolean;
+}
+
+let dismissalWaiter: InterstitialDismissalWaiter | null = null;
 
 export function isNativeApp(): boolean {
   try {
@@ -79,32 +93,33 @@ function clearBannerRetryTimer(): void {
   }
 }
 
-function markAppOpenReady(adUnitId?: string): void {
+function markInterstitialReady(adUnitId?: string): void {
   clearRetryTimer();
-  appOpenReady = true;
-  loadedAppOpenAdId = adUnitId || ADMOB_APP_OPEN_ID;
-  appOpenLoadedAt = Date.now();
+  interstitialReady = true;
+  loadedInterstitialAdId = adUnitId || ADMOB_INTERSTITIAL_ID;
+  interstitialLoadedAt = Date.now();
   consecutiveLoadFailures = 0;
 }
 
-function isAppOpenUsable(): boolean {
-  if (!appOpenReady) return false;
-  if (appOpenLoadedAt > 0 && Date.now() - appOpenLoadedAt > APP_OPEN_EXPIRATION_MS) {
-    appOpenReady = false;
-    loadedAppOpenAdId = null;
-    appOpenLoadedAt = 0;
+function isInterstitialUsable(): boolean {
+  if (!interstitialReady) return false;
+  if (interstitialLoadedAt > 0 && Date.now() - interstitialLoadedAt > INTERSTITIAL_EXPIRATION_MS) {
+    interstitialReady = false;
+    loadedInterstitialAdId = null;
+    interstitialLoadedAt = 0;
     return false;
   }
   return true;
 }
 
-function scheduleAppOpenRetry(customDelayMs?: number): void {
-  if (!isNativeApp() || retryTimer !== null || isAppOpenUsable()) return;
+function scheduleInterstitialRetry(customDelayMs?: number): void {
+  if (!isNativeApp() || retryTimer !== null || isInterstitialUsable()) return;
   const delayMs =
     customDelayMs ??
     (consecutiveLoadFailures <= 1 ? 4000 : consecutiveLoadFailures === 2 ? 8000 : 15000);
   retryTimer = setTimeout(() => {
     retryTimer = null;
+    if (isShowingInterstitial) return;
     void prepareNativeInterstitial();
   }, delayMs);
 }
@@ -118,6 +133,44 @@ function scheduleBannerRetry(): void {
   }, delayMs);
 }
 
+function createDismissalWaiter(previousShownAt: number): InterstitialDismissalWaiter {
+  let resolveFn: () => void = () => {};
+  const promise = new Promise<void>((resolve) => {
+    resolveFn = resolve;
+  });
+  const waiter: InterstitialDismissalWaiter = {
+    promise,
+    resolve: resolveFn,
+    timer: setTimeout(() => {
+      console.warn('[AdMob] Interstitial dismissal event timed out');
+      resolveDismissalWaiter(false);
+    }, INTERSTITIAL_DISMISS_TIMEOUT_MS),
+    previousShownAt,
+    failed: false,
+  };
+  dismissalWaiter = waiter;
+  return waiter;
+}
+
+function resolveDismissalWaiter(failed: boolean): void {
+  const waiter = dismissalWaiter;
+  if (!waiter) return;
+  dismissalWaiter = null;
+  clearTimeout(waiter.timer);
+  waiter.failed = failed;
+  if (failed) {
+    lastInterstitialShownAt = waiter.previousShownAt;
+  }
+  waiter.resolve();
+}
+
+function cancelDismissalWaiter(): void {
+  const waiter = dismissalWaiter;
+  if (!waiter) return;
+  dismissalWaiter = null;
+  clearTimeout(waiter.timer);
+}
+
 async function ensureNativeAdMobInitialized(): Promise<boolean> {
   if (!isNativeApp()) return false;
   if (isInitialized) return true;
@@ -128,7 +181,7 @@ async function ensureNativeAdMobInitialized(): Promise<boolean> {
 
 export async function prepareNativeInterstitial(): Promise<boolean> {
   if (!isNativeApp()) return false;
-  if (isAppOpenUsable()) return true;
+  if (isInterstitialUsable()) return true;
   if (inFlightLoadPromise) return inFlightLoadPromise;
 
   clearRetryTimer();
@@ -137,30 +190,25 @@ export async function prepareNativeInterstitial(): Promise<boolean> {
     const initialized = await ensureNativeAdMobInitialized();
     if (!initialized) {
       consecutiveLoadFailures += 1;
-      scheduleAppOpenRetry();
+      scheduleInterstitialRetry();
       return false;
     }
 
     try {
-      const check = await AdMob.isAppOpenLoaded({ adId: ADMOB_APP_OPEN_ID });
-      if (check?.value) {
-        markAppOpenReady(ADMOB_APP_OPEN_ID);
-        return true;
-      }
-
-      const loadInfo = await AdMob.loadAppOpen({
-        adId: ADMOB_APP_OPEN_ID,
+      // AdMob.prepareInterstitial resolves with { adUnitId } once the interstitial is loaded.
+      const loadInfo = await AdMob.prepareInterstitial({
+        adId: ADMOB_INTERSTITIAL_ID,
       });
-      markAppOpenReady(loadInfo?.adUnitId);
-      console.info('[AdMob] AppOpen loaded:', loadInfo?.adUnitId || ADMOB_APP_OPEN_ID);
+      markInterstitialReady(loadInfo?.adUnitId);
+      console.info('[AdMob] Interstitial loaded:', loadInfo?.adUnitId || ADMOB_INTERSTITIAL_ID);
       return true;
     } catch (err) {
-      console.warn('[AdMob] loadAppOpen error:', err);
-      appOpenReady = false;
-      loadedAppOpenAdId = null;
-      appOpenLoadedAt = 0;
+      console.warn('[AdMob] prepareInterstitial error:', err);
+      interstitialReady = false;
+      loadedInterstitialAdId = null;
+      interstitialLoadedAt = 0;
       consecutiveLoadFailures += 1;
-      scheduleAppOpenRetry();
+      scheduleInterstitialRetry();
       return false;
     } finally {
       inFlightLoadPromise = null;
@@ -215,21 +263,21 @@ export async function showNativeInterstitial(options?: {
   minCooldownMs?: number;
   waitForReadyMs?: number;
 }): Promise<boolean> {
-  if (!isNativeApp() || isShowingAppOpen) return false;
+  if (!isNativeApp() || isShowingInterstitial) return false;
 
   const requestId = ++showRequestSeq;
   const now = Date.now();
   const minCooldownMs = options?.minCooldownMs ?? 30000;
-  const elapsed = now - lastAppOpenShownAt;
+  const elapsed = now - lastInterstitialShownAt;
 
-  if (!options?.force && lastAppOpenShownAt > 0 && elapsed < minCooldownMs) {
-    if (!isAppOpenUsable()) {
+  if (!options?.force && lastInterstitialShownAt > 0 && elapsed < minCooldownMs) {
+    if (!isInterstitialUsable()) {
       void prepareNativeInterstitial();
     }
     return false;
   }
 
-  if (!isAppOpenUsable()) {
+  if (!isInterstitialUsable()) {
     const waitMs = options?.waitForReadyMs ?? (options?.force ? 4500 : 2500);
     const loadTask = prepareNativeInterstitial();
     const readyWithinWindow = await Promise.race<boolean>([
@@ -243,36 +291,44 @@ export async function showNativeInterstitial(options?: {
       return false;
     }
 
-    if (!readyWithinWindow && !isAppOpenUsable()) {
+    if (!readyWithinWindow && !isInterstitialUsable()) {
       return false;
     }
   }
 
-  if (requestId !== showRequestSeq || isShowingAppOpen) {
+  if (requestId !== showRequestSeq || isShowingInterstitial || !isInterstitialUsable()) {
     return false;
   }
 
-  const targetAdId = loadedAppOpenAdId || ADMOB_APP_OPEN_ID;
-  const previousShownAt = lastAppOpenShownAt;
+  const targetAdId = loadedInterstitialAdId || ADMOB_INTERSTITIAL_ID;
+  const previousShownAt = lastInterstitialShownAt;
+  const waiter = createDismissalWaiter(previousShownAt);
 
-  isShowingAppOpen = true;
-  appOpenReady = false;
-  loadedAppOpenAdId = null;
-  appOpenLoadedAt = 0;
+  isShowingInterstitial = true;
+  interstitialReady = false;
+  loadedInterstitialAdId = null;
+  interstitialLoadedAt = 0;
 
   try {
-    // Note: AppOpenAdPlugin.showAppOpen resolves once the user closes the full-screen App Open ad
-    await AdMob.showAppOpen({ adId: targetAdId });
-    lastAppOpenShownAt = Date.now();
-    scheduleAppOpenRetry(800);
+    // On Android, AdMob.showInterstitial resolves as soon as the ad is presented.
+    // Wait for the Dismissed / FailedToShow event so callers continue only after the user closes the ad.
+    await AdMob.showInterstitial({ adId: targetAdId });
+    lastInterstitialShownAt = Date.now();
+    await waiter.promise;
+    if (waiter.failed) {
+      scheduleInterstitialRetry(1500);
+      return false;
+    }
+    scheduleInterstitialRetry(800);
     return true;
   } catch (err) {
-    console.warn('[AdMob] showAppOpen error:', err);
-    lastAppOpenShownAt = previousShownAt;
-    scheduleAppOpenRetry(1500);
+    console.warn('[AdMob] showInterstitial error:', err);
+    lastInterstitialShownAt = previousShownAt;
+    scheduleInterstitialRetry(1500);
     return false;
   } finally {
-    isShowingAppOpen = false;
+    cancelDismissalWaiter();
+    isShowingInterstitial = false;
   }
 }
 
@@ -307,33 +363,33 @@ export async function initNativeAdMob(
             bannerLoadFailures += 1;
             scheduleBannerRetry();
           }),
-          AdMob.addListener(AppOpenAdPluginEvents.Loaded, (info) => {
-            markAppOpenReady(info?.adUnitId);
+          AdMob.addListener(InterstitialAdPluginEvents.Loaded, (info) => {
+            markInterstitialReady(info?.adUnitId);
           }),
-          AdMob.addListener(AppOpenAdPluginEvents.FailedToLoad, (error) => {
-            console.warn('[AdMob] AppOpen failed to load:', error?.code, error?.message);
-            appOpenReady = false;
-            loadedAppOpenAdId = null;
-            appOpenLoadedAt = 0;
-            consecutiveLoadFailures += 1;
-            scheduleAppOpenRetry();
+          AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, (error) => {
+            console.warn('[AdMob] Interstitial failed to load:', error?.code, error?.message);
+            interstitialReady = false;
+            loadedInterstitialAdId = null;
+            interstitialLoadedAt = 0;
           }),
-          AdMob.addListener(AppOpenAdPluginEvents.Opened, () => {
-            lastAppOpenShownAt = Date.now();
+          AdMob.addListener(InterstitialAdPluginEvents.Showed, () => {
+            lastInterstitialShownAt = Date.now();
           }),
-          AdMob.addListener(AppOpenAdPluginEvents.Closed, () => {
-            appOpenReady = false;
-            loadedAppOpenAdId = null;
-            appOpenLoadedAt = 0;
-            lastAppOpenShownAt = Date.now();
-            scheduleAppOpenRetry(800);
+          AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
+            interstitialReady = false;
+            loadedInterstitialAdId = null;
+            interstitialLoadedAt = 0;
+            lastInterstitialShownAt = Date.now();
+            resolveDismissalWaiter(false);
+            scheduleInterstitialRetry(800);
           }),
-          AdMob.addListener(AppOpenAdPluginEvents.FailedToShow, (error) => {
-            console.warn('[AdMob] AppOpen failed to show:', error?.code, error?.message);
-            appOpenReady = false;
-            loadedAppOpenAdId = null;
-            appOpenLoadedAt = 0;
-            scheduleAppOpenRetry(3000);
+          AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, (error) => {
+            console.warn('[AdMob] Interstitial failed to show:', error?.code, error?.message);
+            interstitialReady = false;
+            loadedInterstitialAdId = null;
+            interstitialLoadedAt = 0;
+            resolveDismissalWaiter(true);
+            scheduleInterstitialRetry(3000);
           }),
         ]);
         listenerHandles.push(...handles);
@@ -341,7 +397,7 @@ export async function initNativeAdMob(
 
       isInitialized = true;
 
-      // Load banner and App Open ad in parallel immediately
+      // Load banner and interstitial ad in parallel immediately
       void showNativeBottomBanner(0);
       void prepareNativeInterstitial();
       return true;

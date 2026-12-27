@@ -437,24 +437,24 @@ export const StoreSEOGuideModal: React.FC<StoreSEOGuideModalProps> = ({
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-900 flex items-center gap-1 text-[11px]">
-                        📱 페이지 이동 전면 광고 (Interstitial Ad)
+                        📱 3분 운동 완료 전면 광고 (Interstitial Ad)
                       </span>
                       <span className="px-1.5 py-0.5 bg-teal-100 text-teal-800 rounded text-[10px] font-bold">
-                        페이지/탭 전환 & 훈련 완료 시
+                        3분 운동 완료 & 시력 측정 시작 시
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600">
-                      안드로이드 네이티브 앱에서 탭/페이지 이동 및 시력 측정·훈련 완료 시 네이티브 AdMob 전면 광고로 송출됩니다.
+                      안드로이드 네이티브 앱에서 3분 눈운동 완료 후와 시력 측정 시작 시 정식 AdMob 전면 광고로 송출됩니다.
                     </p>
                     <div className="flex items-center gap-2 pt-1">
                       <code className="flex-1 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-mono text-slate-800 truncate">
-                        ca-app-pub-2281115817010682/8542034027
+                        ca-app-pub-2281115817010682/2717455107
                       </code>
                       <button
-                        onClick={() => handleCopy('ca-app-pub-2281115817010682/8542034027', 'open-ad')}
+                        onClick={() => handleCopy('ca-app-pub-2281115817010682/2717455107', 'interstitial-ad')}
                         className="py-1 px-2.5 bg-slate-800 text-white rounded-lg text-[10px] font-bold cursor-pointer hover:bg-slate-700"
                       >
-                        {copiedText === 'open-ad' ? '복사됨!' : '복사'}
+                        {copiedText === 'interstitial-ad' ? '복사됨!' : '복사'}
                       </button>
                     </div>
                   </div>
